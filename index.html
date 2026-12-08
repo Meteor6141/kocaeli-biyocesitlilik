@@ -1,0 +1,2573 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kocaeli Biyoçeşitlilik Haritası</title>
+<meta name="description" content="Kocaeli'nin ormanlarını, kıyılarını, kuş alanlarını ve kanyonlarını etkileşimli harita üzerinde keşfedin.">
+<meta name="theme-color" content="#F3F5EF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" referrerpolicy="no-referrer">
+<style>
+  :root {
+    --bg: #F3F5EF;
+    --ink: #17231C;
+    --ink-2: #4A5A50;
+    --ink-3: #6B7A70;
+    --accent: #2F6B4F;
+    --accent-soft: #E4EEE7;
+    --line: #DDE3DA;
+    --card: #FFFFFF;
+    --radius: 16px;
+    --radius-sm: 10px;
+    --shadow: 0 1px 2px rgba(23, 35, 28, .06), 0 6px 20px rgba(23, 35, 28, .07);
+    --c-orman: #2F6B4F;
+    --c-kiyi: #1F6FA8;
+    --c-kus: #A3570F;
+    --c-kanyon: #7A4E9C;
+    --map-h: clamp(520px, calc(100vh - 250px), 720px);   /* başlık + sekme satırı */
+    --font-head: "Outfit", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.2; margin: 0; }
+  p { margin: 0; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  .wrap {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 22px clamp(12px, 3vw, 28px) 28px;
+  }
+
+  /* ---------- Başlık ---------- */
+  .site-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px 28px;
+    margin-bottom: 18px;
+  }
+  .intro { flex: 1 1 380px; min-width: 0; }
+  .eyebrow {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+  h1 {
+    font-size: clamp(26px, 3.4vw, 36px);
+    font-weight: 700;
+    letter-spacing: -.01em;
+  }
+  .lead {
+    margin-top: 8px;
+    color: var(--ink-2);
+    font-size: 15.5px;
+    max-width: 60ch;
+  }
+  .stats {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    min-width: 0;
+  }
+  .stats li {
+    background: var(--card);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    padding: 10px 16px 11px;
+    min-width: 118px;
+    flex: 1 1 auto;
+  }
+  .stat-num {
+    display: block;
+    font-family: var(--font-head);
+    font-weight: 600;
+    font-size: 26px;
+    line-height: 1.1;
+    color: var(--accent);
+  }
+  .stat-label { display: block; font-size: 13px; color: var(--ink-2); }
+
+  /* ---------- Görünüm sekmeleri ---------- */
+  .view-tabs {
+    display: inline-flex;
+    gap: 4px;
+    padding: 4px;
+    margin-bottom: 14px;
+    background: var(--card);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    max-width: 100%;
+  }
+  .view-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 38px;
+    padding: 6px 16px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color .15s, color .15s;
+  }
+  .view-tab:hover { background: #F2F5F0; }
+  .view-tab[aria-selected="true"] { background: var(--accent); color: #fff; }
+  .tab-count {
+    font-size: 12px;
+    font-weight: 500;
+    opacity: .72;
+    font-variant-numeric: tabular-nums;
+  }
+  .tab-count:empty { display: none; }
+
+  /* ---------- Düzen ---------- */
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 16px;
+    align-items: start;
+  }
+  .map-card, .panel {
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    min-width: 0;
+  }
+  .map-card { overflow: hidden; position: relative; }
+  .map {
+    height: var(--map-h);
+    width: 100%;
+    background: #E8ECE4;
+  }
+  .map-hint {
+    position: absolute;
+    left: 50%;
+    top: 12px;
+    transform: translateX(-50%);
+    z-index: 1000;
+    width: max-content;
+    max-width: min(340px, calc(100% - 24px));
+    padding: 8px 14px;
+    border-radius: 10px;
+    background: var(--ink);
+    color: #fff;
+    font-size: 13px;
+    line-height: 1.4;
+    text-align: center;
+    box-shadow: 0 2px 10px rgba(23, 35, 28, .25);
+    pointer-events: none;
+  }
+  .map-hint[hidden] { display: none; }
+  .map-error {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-align: center;
+    padding: 24px;
+    color: var(--ink-2);
+  }
+  .map-error strong { font-family: var(--font-head); font-size: 20px; color: var(--ink); }
+
+  /* ---------- Yan panel ---------- */
+  .panel {
+    height: var(--map-h);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .panel-head { padding: 18px 18px 10px; }
+  .panel-head h2 { font-size: 20px; font-weight: 600; }
+  .panel-status { font-size: 13px; color: var(--ink-3); margin-top: 2px; }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0 18px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 5px 11px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--card);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color .15s, border-color .15s, color .15s;
+    max-width: 100%;
+  }
+  .chip:hover { border-color: #BFC9BE; background: #F7F9F5; }
+  .chip-dot {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: var(--c, var(--ink));
+    flex: none;
+  }
+  .chip-count {
+    font-size: 12px;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .chip[aria-pressed="true"] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: #fff;
+  }
+  .chip[aria-pressed="true"] .chip-count { color: rgba(255, 255, 255, .75); }
+  .chip[aria-pressed="true"] .chip-dot { box-shadow: 0 0 0 2px #fff; }
+  .chip:disabled { opacity: .5; cursor: default; }
+
+  .panel-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .panel-body[hidden] { display: none; }
+  .chips-stack { flex-direction: column; flex-wrap: nowrap; gap: 8px; }
+  .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip-row:empty { display: none; }
+  .empty-state { padding: 22px 18px; color: var(--ink-2); font-size: 14px; }
+  .empty-state[hidden] { display: none; }
+  .empty-state strong {
+    display: block;
+    font-family: var(--font-head);
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 4px;
+  }
+  .site-list {
+    list-style: none;
+    margin: 0;
+    padding: 8px;
+    overflow-y: auto;
+    flex: 1 1 auto;
+    min-height: 0;
+    overscroll-behavior: contain;
+  }
+  .site-list li[hidden] { display: none; }
+  .site-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    width: 100%;
+    text-align: left;
+    padding: 10px 10px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    background: transparent;
+    cursor: pointer;
+    transition: background-color .15s, border-color .15s;
+  }
+  .site-item:hover { background: #F4F7F2; }
+  .site-item[aria-current="true"] {
+    background: var(--accent-soft);
+    border-color: #C9DBCF;
+  }
+  .site-item svg { flex: none; width: 22px; height: 29px; margin-top: 1px; overflow: visible; }
+  .site-text { min-width: 0; display: flex; flex-direction: column; }
+  .site-name {
+    font-weight: 600;
+    font-size: 14.5px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .site-meta {
+    font-size: 12.5px;
+    color: var(--ink-3);
+    margin-top: 2px;
+    overflow-wrap: anywhere;
+  }
+  .site-meta .cat { font-weight: 600; color: var(--c, var(--ink-2)); }
+  .site-item .sp-ico { flex: none; width: 22px; height: 22px; margin-top: 2px; overflow: visible; }
+  /* Listede küçük resim varsa simgeler de 44px'lik yuvaya ortalanır (hiza bozulmasın). */
+  .site-list.has-thumbs .site-item > svg { margin-left: 11px; margin-right: 11px; }
+  .site-list.has-thumbs .site-item > svg:not(.sp-ico) { margin-top: 7px; }
+  .site-list.has-thumbs .site-item > .sp-ico { margin-top: 11px; }
+  .site-item .thumb {
+    flex: none;
+    width: 44px; height: 44px;
+    border-radius: 10px;
+    object-fit: cover;
+    background: #E8ECE4;
+  }
+  .site-sci {
+    font-style: normal;
+    font-size: 12.5px;
+    color: var(--ink-2);
+    margin-top: 1px;
+    overflow-wrap: anywhere;
+  }
+
+  /* ---------- Harita kontrolleri ---------- */
+  .leaflet-container { font-family: var(--font-body); }
+  .leaflet-bar a, .leaflet-bar a:hover { color: var(--ink); }
+  .leaflet-touch .leaflet-bar, .leaflet-bar {
+    border: none;
+    box-shadow: 0 1px 4px rgba(23, 35, 28, .22);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .leaflet-control-zoom a:focus-visible { outline-offset: -3px; }
+  .ctl {
+    background: var(--card);
+    border-radius: 10px;
+    box-shadow: 0 1px 4px rgba(23, 35, 28, .22);
+  }
+  .ctl-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 0;
+    background: transparent;
+    padding: 0 11px;
+    height: 34px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: 10px;
+    white-space: nowrap;
+  }
+  .ctl-btn:hover { background: #F2F5F0; }
+  .ctl-btn svg { width: 15px; height: 15px; flex: none; }
+  .ctl-btn:focus-visible { outline-offset: -3px; }
+  .ctl-switch { display: flex; padding: 3px; gap: 3px; }
+  .ctl-switch .ctl-btn { height: 30px; border-radius: 8px; padding: 0 12px; }
+  .ctl-switch .ctl-btn[aria-pressed="true"] { background: var(--ink); color: #fff; }
+
+  .legend {
+    padding: 9px 12px 10px;
+    font-size: 12px;
+    line-height: 1.3;
+    max-width: calc(100vw - 40px);
+  }
+  .legend-title {
+    font-family: var(--font-head);
+    font-weight: 600;
+    font-size: 12.5px;
+    margin-bottom: 5px;
+  }
+  .legend ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  .legend li { display: flex; align-items: center; gap: 7px; }
+  .legend svg { width: 14px; height: 18px; flex: none; overflow: visible; }
+  .legend-toggle {
+    display: none;
+    align-items: center;
+    gap: 5px;
+    min-height: 28px;
+    padding: 0 2px;
+    border: 0;
+    background: none;
+    font: 600 12.5px var(--font-head);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .legend-toggle svg { width: 12px; height: 12px; transition: transform .15s; }
+  .legend.is-compact { padding: 3px 9px; }
+  .legend.is-compact.is-open { padding-bottom: 9px; }
+  .legend.is-compact .legend-toggle { display: inline-flex; }
+  .legend.is-compact .legend-title { display: none; }
+  .legend.is-open .legend-toggle svg { transform: rotate(180deg); }
+  .legend-body[hidden] { display: none; }
+  .legend .lg-area {
+    position: relative;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    border: 1.5px dashed var(--c);
+    flex: none;
+  }
+  .legend .lg-area::after {
+    content: "";
+    position: absolute;
+    inset: 2.5px;
+    border-radius: 50%;
+    background: var(--c);
+  }
+  .legend .lg-ico { width: 14px; height: 14px; }
+  .legend .lg-pair { gap: 10px; }
+  .legend .lg-pair span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend-note {
+    margin-top: 6px;
+    font-size: 11px;
+    color: var(--ink-2);
+    max-width: 190px;
+  }
+  .legend .lg-line { width: 18px; height: 0; border-top: 2.5px dashed #D0473A; flex: none; margin: 0 -2px; }
+
+  .leaflet-control-attribution { font-size: 10.5px; }
+
+  /* ---------- İşaretler ---------- */
+  .pin { background: none; border: 0; }
+  .pin svg {
+    display: block;
+    overflow: visible;
+    transform-origin: 50% 100%;
+    transition: transform .18s ease;
+    filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .28));
+  }
+  .pin .pin-ring { opacity: 0; transition: opacity .18s; }
+  .pin:hover svg { transform: scale(1.08); }
+  .pin.is-selected svg { transform: scale(1.22); }
+  .pin.is-selected .pin-ring { opacity: .45; }
+  .pin:focus { outline: none; }
+  .pin:focus-visible svg { filter: drop-shadow(0 0 0 #17231C) drop-shadow(0 0 3px #17231C); }
+  .pin:focus-visible .pin-ring { opacity: .9; }
+
+  .sp-pin { background: none; border: 0; }
+  .sp-pin svg {
+    display: block;
+    overflow: visible;
+    transform-origin: 50% 50%;
+    transition: transform .18s ease;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .3));
+  }
+  .sp-pin .pin-ring { opacity: 0; transition: opacity .18s; }
+  .sp-pin:hover svg { transform: scale(1.1); }
+  .sp-pin.is-selected svg { transform: scale(1.25); }
+  .sp-pin.is-selected .pin-ring { opacity: .5; }
+  .sp-pin:focus { outline: none; }
+  .sp-pin:focus-visible svg { filter: drop-shadow(0 0 3px #17231C); }
+  .sp-pin:focus-visible .pin-ring { opacity: .9; }
+
+  .district-label { background: none; border: 0; width: 0 !important; height: 0 !important; }
+  .district-label span {
+    display: inline-block;
+    transform: translate(-50%, -50%);
+    white-space: nowrap;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .03em;
+    color: #34433A;
+    background: rgba(255, 255, 255, .8);
+    padding: 1px 8px 2px;
+    border-radius: 999px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .14);
+  }
+
+  /* ---------- Bilgi kutusu (popup) ---------- */
+  .site-popup .leaflet-popup-content-wrapper {
+    border-radius: 14px;
+    box-shadow: 0 4px 24px rgba(23, 35, 28, .22);
+    padding: 14px 16px 15px;
+    display: flow-root;
+  }
+  .site-popup .leaflet-popup-content {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--ink);
+  }
+  .site-popup .leaflet-popup-tip-container { margin-top: -1px; }
+  .site-popup .leaflet-popup-tip { box-shadow: 0 4px 12px rgba(23, 35, 28, .18); }
+  .site-popup a.leaflet-popup-close-button {
+    width: 30px; height: 30px;
+    top: 7px; right: 7px;
+    text-align: center;
+    font: 20px/28px var(--font-body);
+    color: var(--ink-3);
+    border-radius: 8px;
+  }
+  .site-popup a.leaflet-popup-close-button { background: rgba(255, 255, 255, .92); z-index: 2; }
+  .site-popup a.leaflet-popup-close-button:hover { color: var(--ink); background: #F2F5F0; }
+  /* kart fotoğrafı */
+  .pop-photo { margin: 0 0 10px; }
+  .pop-photo[hidden] { display: none; }
+  .pop-photo-frame {
+    aspect-ratio: 16 / 9;
+    width: 100%;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #E8ECE4;
+  }
+  .pop-photo-frame img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .pop-photo.is-wide .pop-photo-frame { background: #EEF1EA; }
+  .pop-photo.is-wide .pop-photo-frame img { object-fit: contain; }
+  .pop-photo.is-portrait .pop-photo-frame img { object-position: center 40%; }
+  .pop-credit {
+    margin-top: 4px;
+    font-size: 11px;
+    line-height: 1.35;
+    color: var(--ink-3);
+    overflow-wrap: anywhere;
+  }
+  .site-popup .pop-credit a { color: var(--ink-3); text-decoration: underline; text-underline-offset: 2px; }
+  .site-popup .pop-credit a:hover { color: var(--ink); }
+  .site-popup .leaflet-popup-content-wrapper { position: relative; }
+  .site-popup .leaflet-popup-scrolled { overscroll-behavior: contain; }
+  /* İçerik kayıyorsa alt kenarda gölgeli çizgi: "aşağıda devamı var" */
+  .site-popup .leaflet-popup-content-wrapper::after {
+    content: "";
+    position: absolute;
+    left: 16px; right: 16px; bottom: 15px;
+    height: 0;
+    border-top: 1px solid rgba(23, 35, 28, .14);
+    box-shadow: 0 -7px 10px -5px rgba(23, 35, 28, .28);
+    opacity: 0;
+    transition: opacity .15s;
+    pointer-events: none;
+  }
+  .site-popup .leaflet-popup-content-wrapper.has-more::after { opacity: 1; }
+  .pop-cat {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #fff;
+    background: var(--c, var(--accent));
+    border-radius: 999px;
+    padding: 2px 9px;
+    margin-right: 22px;
+  }
+  .pop-title {
+    font-size: 18px;
+    font-weight: 600;
+    margin: 8px 24px 2px 0;
+    overflow-wrap: anywhere;
+  }
+  .pop-district { color: var(--ink-3); font-size: 12.5px; margin: 0 !important; }
+  .pop-desc { margin: 8px 0 0 !important; color: var(--ink-2); }
+  .pop-sub {
+    font-family: var(--font-body);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin: 11px 0 4px;
+  }
+  .pop-facts { margin: 0; padding: 0; list-style: none; }
+  .pop-facts li {
+    position: relative;
+    padding-left: 15px;
+    margin: 3px 0;
+  }
+  .pop-facts li::before {
+    content: "";
+    position: absolute;
+    left: 2px; top: .6em;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--c, var(--accent));
+  }
+  .pop-note {
+    margin: 10px 0 0 !important;
+    font-size: 12px;
+    color: var(--ink-3);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .pop-note::before {
+    content: "";
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    border: 1.5px dashed var(--ink-3);
+    flex: none;
+  }
+
+  /* tür kartı */
+  .sci i { font-style: italic; }
+  .sci-author { font-style: normal; font-size: .92em; color: var(--ink-3); }
+  .pop-sci { margin: 0 !important; font-size: 12.5px; color: var(--ink-3); }
+  .pop-sci i { color: var(--ink-2); }
+  .pop-iucn-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin-top: 8px;
+  }
+  .pop-iucn {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .02em;
+    padding: 2px 8px;
+    border-radius: 6px;
+  }
+  .pop-src { font-size: 11.5px; color: var(--ink-3); }
+  .pop-endemism { margin: 7px 0 0 !important; font-size: 12.5px; color: var(--ink-2); }
+  .pop-text { margin: 0 !important; color: var(--ink-2); }
+  .pop-areas li.is-current { font-weight: 600; }
+  .pop-area-btn {
+    border: 0;
+    background: none;
+    padding: 0;
+    font: inherit;
+    text-align: left;
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+  }
+  .pop-area-btn:hover { color: var(--ink); }
+  .pop-approx { font-weight: 400; font-size: 11.5px; color: var(--ink-3); }
+  .site-popup .pop-sources a { color: var(--accent); overflow-wrap: anywhere; text-underline-offset: 2px; }
+  .pop-title:focus { outline: none; }
+  .pop-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .basemap-note { margin: 10px 2px 0; font-size: 12px; color: var(--ink-3); }
+  .basemap-note[hidden] { display: none; }
+
+  /* ---------- Alt bilgi ---------- */
+  .site-footer a { color: var(--accent); text-underline-offset: 2px; }
+  .site-footer {
+    margin-top: 18px;
+    font-size: 12.5px;
+    color: var(--ink-3);
+    max-width: 90ch;
+  }
+
+  /* ---------- Duyarlı ---------- */
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    .map { height: max(340px, min(65vh, calc(100vh - 330px))); }
+    .panel { height: auto; overflow: visible; }
+    .site-list { overflow: visible; }
+    .panel-body { overflow: visible; }
+  }
+  @media (max-width: 560px) {
+    body { font-size: 14.5px; }
+    .wrap { padding-top: 16px; }
+    .stats { width: 100%; gap: 8px; }
+    .stats li { min-width: 0; flex: 1 1 0; padding: 8px 10px 9px; }
+    .stat-num { font-size: 21px; }
+    .stat-label { font-size: 12px; }
+    .panel-head, .chips { padding-left: 14px; padding-right: 14px; }
+    .legend { padding: 7px 9px 8px; font-size: 11px; }
+    .legend-title { display: none; }
+    .ctl-btn .ctl-label-long { display: none; }
+    .view-tabs { display: flex; width: 100%; }
+    .view-tab { flex: 1 1 0; min-width: 0; padding: 6px 8px; font-size: 13.5px; gap: 6px; }
+    .legend-note { max-width: 150px; }
+    .pop-photo-frame { max-height: 140px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="site-header">
+    <div class="intro">
+      <span class="eyebrow">Doğa atlası</span>
+      <h1>Kocaeli Biyoçeşitlilik Haritası</h1>
+      <p class="lead">Haritayı yakınlaştırın, işaretlere tıklayın: Kocaeli'nin ormanlarını, kıyılarını ve kuş alanlarını keşfedin.</p>
+    </div>
+    <ul class="stats" id="stats" aria-label="Rakamlarla Kocaeli doğası">
+      <li><span class="stat-num">8</span><span class="stat-label">tabiat parkı</span></li>
+      <li><span class="stat-num">%45,8</span><span class="stat-label">orman örtüsü</span></li>
+      <li><span class="stat-num" id="stat-sites">10</span><span class="stat-label">doğa noktası</span></li>
+    </ul>
+  </header>
+
+  <div class="view-tabs" id="view-tabs" role="tablist" aria-label="Harita görünümü">
+    <button type="button" class="view-tab" role="tab" id="tab-alanlar" data-view="alanlar" aria-selected="true" aria-controls="map-card side-panel" tabindex="0">Doğa alanları <span class="tab-count" id="tab-count-alanlar"></span></button>
+    <button type="button" class="view-tab" role="tab" id="tab-turler" data-view="turler" aria-selected="false" aria-controls="map-card side-panel" tabindex="-1">Endemik türler <span class="tab-count" id="tab-count-turler"></span></button>
+  </div>
+
+  <main class="layout">
+    <section class="map-card" id="map-card" aria-label="Harita">
+      <div id="map" class="map" role="region" aria-label="Kocaeli doğa noktaları haritası"></div>
+    </section>
+
+    <aside class="panel" id="side-panel" aria-labelledby="panel-title">
+      <div class="panel-head">
+        <h2 id="panel-title">Doğa noktaları</h2>
+        <p class="panel-status" id="panel-status" aria-live="polite"></p>
+      </div>
+      <div class="panel-body" id="panel-sites">
+        <div class="chips" id="chips" role="group" aria-label="Kategoriye göre süz"></div>
+        <ul class="site-list" id="site-list" aria-label="Doğa noktaları listesi"></ul>
+      </div>
+      <div class="panel-body" id="panel-species" hidden>
+        <div class="chips chips-stack" id="sp-chips">
+          <div class="chip-row" id="sp-chips-group" role="group" aria-label="Bitki ya da hayvana göre süz"></div>
+          <div class="chip-row" id="sp-chips-end" role="group" aria-label="Endemizm düzeyine göre süz"></div>
+        </div>
+        <ul class="site-list" id="species-list" aria-label="Endemik türler listesi"></ul>
+        <div class="empty-state" id="species-empty" hidden>
+          <strong>Tür verisi henüz eklenmedi</strong>
+          <p>Kocaeli'nin endemik bitki ve hayvanları yakında bu haritada gösterilecek.</p>
+        </div>
+      </div>
+    </aside>
+  </main>
+  <p class="basemap-note" id="basemap-note" role="status" hidden></p>
+
+  <footer class="site-footer">
+    <p>Konumlar yaklaşık olabilir. Harita verisi © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap katkıcıları</a>; uydu görüntüsü © Esri. Bilgiler Tarım ve Orman Bakanlığı 1. Bölge Müdürlüğü, Kültür ve Turizm Bakanlığı ve basın haberlerinden derlenmiştir. Tür bilgileri kartlarda belirtilen bilimsel kaynaklardan derlenmiştir; bölgeler yaklaşıktır. Fotoğraflar Wikimedia Commons'tan, her fotoğrafın altında belirtilen yazar ve lisansla kullanılmıştır.</p>
+  </footer>
+</div>
+
+<script id="data-boundary" type="application/json">{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"name":"Kocaeli mask"},"geometry":{"type":"MultiPolygon","coordinates":[[[[29.3334,40.7903],[29.3338,40.7859],[29.3491,40.7828],[29.3508,40.7811],[29.3536,40.7704],[29.3493,40.7675],[29.3517,40.766],[29.3545,40.7554],[29.3627,40.7581],[29.3649,40.7564],[29.3725,40.7573],[29.3856,40.7548],[29.3855,40.7536],[29.3876,40.752],[29.3876,40.7527],[29.3961,40.7549],[29.4146,40.7649],[29.4242,40.7676],[29.5248,40.7472],[29.556,40.698],[29.5583,40.6866],[29.5504,40.6751],[29.5307,40.6656],[29.5357,40.6629],[29.5387,40.6557],[29.5246,40.654],[29.5236,40.6514],[29.499,40.645],[29.4991,40.6346],[29.4966,40.6317],[29.4999,40.6292],[29.4984,40.622],[29.5025,40.6167],[29.5027,40.6098],[29.4929,40.5914],[29.5014,40.589],[29.5003,40.5848],[29.502,40.5832],[29.4968,40.5794],[29.4995,40.5764],[29.4948,40.5711],[29.4954,40.5687],[29.4875,40.5687],[29.4812,40.5603],[29.4848,40.5563],[29.4918,40.5554],[29.497,40.5417],[29.4938,40.5369],[29.4986,40.5235],[29.5062,40.5299],[29.5148,40.5295],[29.5234,40.5251],[29.5314,40.5314],[29.5441,40.5335],[29.5527,40.5298],[29.5527,40.5256],[29.5587,40.5295],[29.5562,40.5364],[29.5606,40.5407],[29.5679,40.5342],[29.5717,40.5367],[29.572,40.5396],[29.5799,40.5403],[29.5812,40.5435],[29.5873,40.5392],[29.5945,40.5443],[29.5966,40.5442],[29.5972,40.5412],[29.6002,40.5421],[29.5991,40.5402],[29.604,40.5405],[29.6062,40.5431],[29.6076,40.5412],[29.6146,40.5424],[29.6148,40.5439],[29.6167,40.5426],[29.6181,40.5456],[29.6254,40.545],[29.6351,40.556],[29.6386,40.5543],[29.642,40.556],[29.644,40.5653],[29.6543,40.5715],[29.6602,40.5705],[29.6645,40.577],[29.6841,40.5898],[29.6862,40.6028],[29.6832,40.603],[29.6835,40.6055],[29.6969,40.6066],[29.6994,40.6113],[29.7062,40.6158],[29.7052,40.6118],[29.7333,40.6107],[29.7406,40.6065],[29.7737,40.5987],[29.7765,40.596],[29.8121,40.5843],[29.8583,40.5842],[29.87,40.5816],[29.8836,40.5732],[29.8944,40.5724],[29.8957,40.5751],[29.8958,40.5741],[29.9025,40.5707],[29.9021,40.568],[29.908,40.5606],[29.905,40.5577],[29.9086,40.552],[29.9056,40.5538],[29.9033,40.5445],[29.9053,40.5301],[29.9754,40.5546],[29.9989,40.5662],[30.031,40.5748],[30.0382,40.5781],[30.0466,40.5899],[30.0533,40.5936],[30.0616,40.5925],[30.1034,40.6012],[30.1152,40.6079],[30.1172,40.6153],[30.1226,40.6153],[30.1262,40.622],[30.1358,40.6295],[30.1369,40.636],[30.1462,40.6456],[30.1461,40.651],[30.1532,40.6582],[30.16,40.6758],[30.1583,40.6841],[30.1611,40.698],[30.1553,40.7052],[30.1565,40.712],[30.1849,40.7153],[30.2621,40.7184],[30.2536,40.7351],[30.2538,40.7397],[30.2436,40.749],[30.2412,40.7556],[30.2446,40.7601],[30.2416,40.7622],[30.2455,40.7677],[30.2433,40.774],[30.237,40.7828],[30.2267,40.7838],[30.217,40.7946],[30.223,40.8027],[30.227,40.8036],[30.2171,40.8126],[30.2156,40.8171],[30.2176,40.8186],[30.2156,40.8206],[30.2176,40.8217],[30.2173,40.8276],[30.2207,40.8279],[30.2248,40.8363],[30.2269,40.8347],[30.2297,40.8382],[30.2292,40.8477],[30.2351,40.8477],[30.2387,40.8445],[30.2481,40.8445],[30.2531,40.8474],[30.2569,40.8456],[30.2566,40.8536],[30.2528,40.8577],[30.255,40.8596],[30.2581,40.8587],[30.2675,40.8659],[30.2578,40.8797],[30.2597,40.8828],[30.2569,40.8884],[30.2466,40.8934],[30.2361,40.8953],[30.2338,40.8939],[30.2332,40.8967],[30.2363,40.9028],[30.2352,40.903],[30.2404,40.9056],[30.2542,40.908],[30.2629,40.9059],[30.2709,40.8974],[30.2909,40.8919],[30.2909,40.8953],[30.2938,40.8975],[30.2925,40.8999],[30.2955,40.903],[30.2917,40.9046],[30.2907,40.9106],[30.2826,40.9118],[30.2806,40.9177],[30.2751,40.9179],[30.2806,40.9215],[30.2791,40.9248],[30.284,40.9276],[30.2953,40.9278],[30.2774,40.9385],[30.2794,40.9447],[30.2852,40.9488],[30.2828,40.9522],[30.2905,40.9556],[30.288,40.9589],[30.2776,40.9565],[30.2768,40.9681],[30.2713,40.9741],[30.2689,40.9705],[30.2671,40.9757],[30.2607,40.9783],[30.2606,40.987],[30.251,40.9829],[30.2454,40.9768],[30.2374,40.98],[30.2379,40.9902],[30.2357,40.9929],[30.2385,40.9963],[30.235,41.0052],[30.2269,41.0154],[30.2282,41.0195],[30.2352,41.0196],[30.2434,41.0285],[30.246,41.027],[30.2497,41.0311],[30.251,41.0374],[30.2577,41.04],[30.2616,41.0379],[30.2574,41.0466],[30.2645,41.0481],[30.2662,41.051],[30.2541,41.0556],[30.2542,41.0626],[30.2473,41.0735],[30.2441,41.0851],[30.2578,41.0853],[30.2664,41.0905],[30.2816,41.089],[30.291,41.0961],[30.2956,41.1028],[30.3058,41.1093],[30.3067,41.1125],[30.3234,41.1229],[30.3272,41.1386],[30.3259,41.1428],[30.3322,41.1556],[30.3397,41.1621],[30.3657,41.1684],[30.3658,41.1711],[30.3623,41.1738],[30.3671,41.1792],[30.3524,41.1853],[30.352,41.1878],[30.3495,41.1883],[30.3491,41.1928],[30.3423,41.1914],[30.3329,41.1949],[30.3302,41.1972],[30.3304,41.2008],[30.3242,41.201],[30.3179,41.1979],[30.3086,41.2007],[30.2954,41.2005],[30.2805,41.2039],[30.2708,41.2097],[30.2631,41.2076],[30.2626,41.2],[30.2559,41.1911],[30.2448,41.1869],[30.2345,41.1889],[30.2246,41.1868],[30.2306,41.1839],[30.2309,41.1798],[30.2332,41.178],[30.2293,41.1756],[30.2261,41.1766],[30.2273,41.1788],[30.2241,41.1782],[30.22,41.1754],[30.222,41.1734],[30.2204,41.1725],[30.2256,41.1706],[30.2255,41.1689],[30.2224,41.1699],[30.2272,41.1655],[30.2217,41.1594],[30.2174,41.1586],[30.2119,41.1611],[30.2119,41.1633],[30.206,41.164],[30.2061,41.1609],[30.1925,41.1615],[30.191,41.1586],[30.1957,41.1577],[30.1971,41.153],[30.191,41.1461],[30.1874,41.1465],[30.1875,41.1493],[30.1824,41.1486],[30.1781,41.1533],[30.1798,41.1487],[30.1766,41.1458],[30.1695,41.1434],[30.1681,41.1449],[30.1552,41.1388],[30.1403,41.1425],[30.1182,41.1434],[30.1108,41.1419],[30.1056,41.137],[30.1024,41.138],[30.101,41.1355],[30.0985,41.1369],[30.0989,41.1404],[30.0939,41.1376],[30.0868,41.1398],[30.0771,41.1389],[30.0768,41.1352],[30.073,41.1339],[30.0541,41.1385],[30.0522,41.1363],[30.0482,41.1373],[30.0463,41.1342],[30.0435,41.1371],[30.0308,41.1399],[30.025,41.1397],[30.0203,41.1347],[30.0173,41.1354],[30.0176,41.1379],[30.0168,41.1387],[30.0081,41.1385],[30.0052,41.1363],[30.0022,41.1385],[29.9989,41.1389],[30.0027,41.1368],[30.0016,41.1356],[30.0001,41.1377],[29.9974,41.1373],[29.9975,41.1402],[29.991,41.1347],[29.9835,41.1366],[29.9794,41.1346],[29.9705,41.1405],[29.9647,41.1409],[29.9594,41.1373],[29.9492,41.1403],[29.9461,41.1379],[29.9403,41.1409],[29.9199,41.1422],[29.9191,41.1401],[29.9141,41.1403],[29.9146,41.126],[29.9095,41.121],[29.9096,41.1194],[29.9134,41.1207],[29.9143,41.1202],[29.9115,41.1184],[29.9156,41.1101],[29.913,41.1077],[29.9166,41.1049],[29.915,41.101],[29.9285,41.097],[29.9436,41.0975],[29.949,41.0999],[29.955,41.0987],[29.9588,41.0945],[29.9561,41.0894],[29.9576,41.0842],[29.955,41.0837],[29.9544,41.0803],[29.9361,41.0869],[29.9278,41.0864],[29.9147,41.0899],[29.9107,41.0881],[29.9038,41.0918],[29.8915,41.093],[29.8926,41.0857],[29.8869,41.0804],[29.8927,41.0708],[29.8928,41.0641],[29.8871,41.0632],[29.887,41.0582],[29.881,41.0544],[29.8803,41.0421],[29.8685,41.0403],[29.8622,41.0309],[29.8519,41.0268],[29.8453,41.0203],[29.8409,41.0208],[29.8341,41.0164],[29.8341,41.0157],[29.8229,41.0132],[29.8138,41.0146],[29.8086,41.0202],[29.7943,41.0191],[29.7935,41.0179],[29.7934,41.0201],[29.7857,41.0215],[29.7784,41.0274],[29.7712,41.0252],[29.7564,41.0266],[29.7464,41.0343],[29.7428,41.0342],[29.7407,41.036],[29.7366,41.035],[29.7365,41.0405],[29.7324,41.0422],[29.7231,41.0316],[29.718,41.0317],[29.7179,41.0278],[29.7044,41.0345],[29.7057,41.0288],[29.6999,41.0284],[29.6964,41.0226],[29.7071,41.0126],[29.7135,41.0128],[29.7188,41.0085],[29.7181,41.003],[29.7117,41.0021],[29.7008,40.99],[29.692,40.9888],[29.691,40.9846],[29.6884,40.9839],[29.6909,40.9813],[29.6838,40.9771],[29.6835,40.97],[29.6791,40.966],[29.6733,40.9646],[29.6717,40.9664],[29.6633,40.9617],[29.6557,40.9641],[29.6553,40.9673],[29.6518,40.9694],[29.6336,40.971],[29.6136,40.9812],[29.6069,40.9814],[29.6049,40.9862],[29.6069,40.9908],[29.6104,40.9925],[29.6102,41.0064],[29.6034,41.007],[29.5992,41.0042],[29.6019,41.0125],[29.5972,41.0204],[29.6003,41.0266],[29.5973,41.0289],[29.578,41.0326],[29.5745,41.0353],[29.5734,41.0328],[29.5705,41.0332],[29.5581,41.0392],[29.5535,41.0389],[29.5507,41.0354],[29.5386,41.0368],[29.5372,41.0332],[29.532,41.0341],[29.5283,41.0319],[29.5225,41.0421],[29.5175,41.044],[29.5116,41.0402],[29.5086,41.0417],[29.5079,41.0362],[29.5019,41.032],[29.4997,41.0177],[29.4928,41.0099],[29.5017,41.001],[29.5063,40.9993],[29.5059,40.988],[29.5008,40.9868],[29.4895,40.9769],[29.4842,40.9752],[29.4812,40.9696],[29.4846,40.9687],[29.4845,40.965],[29.479,40.9619],[29.4788,40.9582],[29.4756,40.9595],[29.47,40.9517],[29.4633,40.951],[29.455,40.9543],[29.452,40.9475],[29.4431,40.9443],[29.4372,40.9388],[29.4394,40.9365],[29.4383,40.9339],[29.4421,40.9329],[29.4417,40.9201],[29.4437,40.9161],[29.4503,40.9154],[29.4522,40.9171],[29.4564,40.9124],[29.4421,40.9005],[29.4158,40.8973],[29.4138,40.8792],[29.4069,40.8801],[29.3793,40.8723],[29.3644,40.8591],[29.368,40.8557],[29.3616,40.8491],[29.371,40.8378],[29.3642,40.8271],[29.3623,40.8163],[29.3499,40.8245],[29.3391,40.8098],[29.3338,40.8075],[29.3334,40.7903]]],[[[30.2608,41.2118],[30.2555,41.2116],[30.2576,41.2172],[30.2634,41.2177],[30.2608,41.2118]]]]}}]}</script>
+<script id="data-land" type="application/json">{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"name":"Kocaeli"},"geometry":{"type":"MultiPolygon","coordinates":[[[[29.3334,40.7903],[29.3361,40.788],[29.3338,40.7859],[29.3405,40.7849],[29.3445,40.7873],[29.3508,40.7811],[29.3536,40.7704],[29.3493,40.7675],[29.3517,40.766],[29.3545,40.7554],[29.3627,40.7581],[29.3649,40.7564],[29.3725,40.7573],[29.3856,40.7548],[29.3855,40.7536],[29.3876,40.752],[29.3876,40.7527],[29.3961,40.7549],[29.4146,40.7649],[29.4377,40.7714],[29.4499,40.7683],[29.4629,40.7725],[29.4686,40.7716],[29.4726,40.7754],[29.4905,40.7806],[29.5039,40.779],[29.5159,40.7669],[29.523,40.7687],[29.5228,40.7641],[29.5235,40.7662],[29.5263,40.7665],[29.5267,40.7643],[29.5277,40.7656],[29.5283,40.7636],[29.5342,40.7637],[29.5346,40.7665],[29.539,40.7649],[29.5363,40.768],[29.5388,40.7694],[29.5418,40.7694],[29.5407,40.7677],[29.5435,40.7698],[29.5443,40.7667],[29.5442,40.7683],[29.5456,40.7674],[29.5451,40.7691],[29.5473,40.7685],[29.546,40.77],[29.5523,40.7721],[29.5685,40.7667],[29.5732,40.7668],[29.597,40.7766],[29.618,40.7837],[29.6374,40.7752],[29.6466,40.7774],[29.6846,40.7784],[29.712,40.7746],[29.7095,40.772],[29.7139,40.7746],[29.7152,40.7716],[29.7241,40.7707],[29.7247,40.7687],[29.7248,40.7705],[29.7328,40.772],[29.7478,40.7646],[29.742,40.762],[29.7451,40.7586],[29.752,40.7606],[29.7548,40.7565],[29.7465,40.7532],[29.7568,40.7564],[29.7594,40.7507],[29.7555,40.75],[29.7598,40.75],[29.7617,40.7476],[29.758,40.7464],[29.7626,40.7475],[29.7688,40.7431],[29.766,40.7427],[29.7833,40.7407],[29.789,40.7456],[29.7946,40.7434],[29.8031,40.7486],[29.8222,40.7501],[29.8254,40.7493],[29.8263,40.7476],[29.8247,40.7471],[29.8315,40.7472],[29.8382,40.752],[29.8378,40.7477],[29.8432,40.7482],[29.8435,40.7525],[29.8556,40.7496],[29.854,40.7504],[29.855,40.7522],[29.8596,40.7539],[29.8606,40.7522],[29.8605,40.7531],[29.8616,40.7527],[29.8623,40.7542],[29.8671,40.7582],[29.8765,40.7578],[29.8812,40.7599],[29.9061,40.7584],[29.9145,40.761],[29.9372,40.7561],[29.942,40.7479],[29.9396,40.7454],[29.9414,40.7394],[29.9387,40.7357],[29.9398,40.7355],[29.939,40.735],[29.9412,40.7306],[29.9383,40.7203],[29.9399,40.7202],[29.9352,40.7184],[29.9304,40.7182],[29.9296,40.7209],[29.9285,40.7208],[29.929,40.7178],[29.921,40.7179],[29.9163,40.7143],[29.9047,40.7139],[29.898,40.7175],[29.8888,40.7149],[29.8905,40.7179],[29.8873,40.7149],[29.8856,40.7175],[29.8723,40.7159],[29.8718,40.7185],[29.8759,40.7193],[29.8756,40.7202],[29.8772,40.7208],[29.8778,40.7237],[29.8768,40.7209],[29.8708,40.7193],[29.8699,40.7203],[29.8738,40.7219],[29.8732,40.7242],[29.868,40.7284],[29.8588,40.7272],[29.8473,40.7294],[29.832,40.7219],[29.8197,40.7265],[29.8137,40.726],[29.8135,40.7241],[29.8086,40.7249],[29.8116,40.7276],[29.8105,40.7288],[29.8143,40.7299],[29.8084,40.7298],[29.7954,40.7266],[29.791,40.722],[29.7813,40.7222],[29.7732,40.7186],[29.7517,40.7178],[29.7231,40.7106],[29.7151,40.7118],[29.7057,40.7078],[29.6889,40.7067],[29.6839,40.7029],[29.6845,40.7054],[29.678,40.7029],[29.6654,40.7051],[29.6442,40.6958],[29.6186,40.6965],[29.6114,40.6931],[29.5958,40.6923],[29.5854,40.6884],[29.5715,40.6891],[29.5583,40.6866],[29.5504,40.6751],[29.5307,40.6656],[29.5357,40.6629],[29.5387,40.6557],[29.5246,40.654],[29.5236,40.6514],[29.499,40.645],[29.4991,40.6346],[29.4966,40.6317],[29.4999,40.6292],[29.4984,40.622],[29.5025,40.6167],[29.5027,40.6098],[29.4929,40.5914],[29.5014,40.589],[29.5003,40.5848],[29.502,40.5832],[29.4968,40.5794],[29.4995,40.5764],[29.4948,40.5711],[29.4954,40.5687],[29.4875,40.5687],[29.4812,40.5603],[29.4848,40.5563],[29.4918,40.5554],[29.497,40.5417],[29.4938,40.5369],[29.4986,40.5235],[29.5062,40.5299],[29.5148,40.5295],[29.5234,40.5251],[29.5314,40.5314],[29.5441,40.5335],[29.5527,40.5298],[29.5527,40.5256],[29.5587,40.5295],[29.5562,40.5364],[29.5606,40.5407],[29.5679,40.5342],[29.5717,40.5367],[29.572,40.5396],[29.5799,40.5403],[29.5812,40.5435],[29.5873,40.5392],[29.5945,40.5443],[29.5966,40.5442],[29.5972,40.5412],[29.6002,40.5421],[29.5991,40.5402],[29.604,40.5405],[29.6062,40.5431],[29.6076,40.5412],[29.6146,40.5424],[29.6148,40.5439],[29.6167,40.5426],[29.6181,40.5456],[29.6254,40.545],[29.6351,40.556],[29.6386,40.5543],[29.642,40.556],[29.644,40.5653],[29.6543,40.5715],[29.6602,40.5705],[29.6645,40.577],[29.6841,40.5898],[29.6862,40.6028],[29.6832,40.603],[29.6835,40.6055],[29.6969,40.6066],[29.6994,40.6113],[29.7062,40.6158],[29.7052,40.6118],[29.7333,40.6107],[29.7406,40.6065],[29.7737,40.5987],[29.7765,40.596],[29.8121,40.5843],[29.8583,40.5842],[29.87,40.5816],[29.8836,40.5732],[29.8944,40.5724],[29.8957,40.5751],[29.8958,40.5741],[29.9025,40.5707],[29.9021,40.568],[29.908,40.5606],[29.905,40.5577],[29.9086,40.552],[29.9056,40.5538],[29.9033,40.5445],[29.9053,40.5301],[29.9754,40.5546],[29.9989,40.5662],[30.031,40.5748],[30.0382,40.5781],[30.0466,40.5899],[30.0533,40.5936],[30.0616,40.5925],[30.1034,40.6012],[30.1152,40.6079],[30.1172,40.6153],[30.1226,40.6153],[30.1262,40.622],[30.1358,40.6295],[30.1369,40.636],[30.1462,40.6456],[30.1461,40.651],[30.1532,40.6582],[30.16,40.6758],[30.1583,40.6841],[30.1611,40.698],[30.1553,40.7052],[30.1565,40.712],[30.1849,40.7153],[30.2621,40.7184],[30.2536,40.7351],[30.2538,40.7397],[30.2436,40.749],[30.2412,40.7556],[30.2446,40.7601],[30.2416,40.7622],[30.2455,40.7677],[30.2433,40.774],[30.237,40.7828],[30.2296,40.784],[30.2267,40.7838],[30.217,40.7946],[30.223,40.8027],[30.227,40.8036],[30.2171,40.8126],[30.2156,40.8171],[30.2176,40.8186],[30.2156,40.8206],[30.2176,40.8217],[30.2173,40.8276],[30.2207,40.8279],[30.2248,40.8363],[30.2269,40.8347],[30.2297,40.8382],[30.2292,40.8477],[30.2351,40.8477],[30.2387,40.8445],[30.2481,40.8445],[30.2531,40.8474],[30.2569,40.8456],[30.2566,40.8536],[30.2528,40.8577],[30.255,40.8596],[30.2581,40.8587],[30.2675,40.8659],[30.2578,40.8797],[30.2597,40.8828],[30.2569,40.8884],[30.2466,40.8934],[30.2361,40.8953],[30.2338,40.8939],[30.2332,40.8967],[30.2363,40.9028],[30.2352,40.903],[30.2404,40.9056],[30.2542,40.908],[30.2629,40.9059],[30.2709,40.8974],[30.2909,40.8919],[30.2909,40.8953],[30.2938,40.8975],[30.2925,40.8999],[30.2955,40.903],[30.2917,40.9046],[30.2907,40.9106],[30.2826,40.9118],[30.2806,40.9177],[30.2751,40.9179],[30.2806,40.9215],[30.2791,40.9248],[30.284,40.9276],[30.2953,40.9278],[30.2774,40.9385],[30.2794,40.9447],[30.2852,40.9488],[30.2828,40.9522],[30.2905,40.9556],[30.288,40.9589],[30.2776,40.9565],[30.2768,40.9681],[30.2713,40.9741],[30.2689,40.9705],[30.2671,40.9757],[30.2607,40.9783],[30.2606,40.987],[30.251,40.9829],[30.2454,40.9768],[30.2374,40.98],[30.2379,40.9902],[30.2357,40.9929],[30.2385,40.9963],[30.235,41.0052],[30.2269,41.0154],[30.2282,41.0195],[30.2352,41.0196],[30.2434,41.0285],[30.246,41.027],[30.2497,41.0311],[30.251,41.0374],[30.2577,41.04],[30.2616,41.0379],[30.2574,41.0466],[30.2645,41.0481],[30.2662,41.051],[30.2541,41.0556],[30.2542,41.0626],[30.2473,41.0735],[30.2441,41.0851],[30.2578,41.0853],[30.2664,41.0905],[30.2816,41.089],[30.291,41.0961],[30.2956,41.1028],[30.3058,41.1093],[30.3067,41.1125],[30.3234,41.1229],[30.3272,41.1386],[30.3259,41.1428],[30.3322,41.1556],[30.3397,41.1621],[30.3657,41.1684],[30.3658,41.1711],[30.3623,41.1738],[30.3671,41.1792],[30.3524,41.1853],[30.352,41.1878],[30.3495,41.1883],[30.3491,41.1928],[30.3423,41.1914],[30.3329,41.1949],[30.3302,41.1972],[30.3304,41.2008],[30.3242,41.201],[30.3179,41.1979],[30.3086,41.2007],[30.2954,41.2005],[30.2805,41.2039],[30.2708,41.2097],[30.2631,41.2076],[30.2626,41.2],[30.2559,41.1911],[30.2448,41.1869],[30.2345,41.1889],[30.2246,41.1868],[30.2306,41.1839],[30.2309,41.1798],[30.2332,41.178],[30.2293,41.1756],[30.2261,41.1766],[30.2273,41.1788],[30.2241,41.1782],[30.22,41.1754],[30.222,41.1734],[30.2204,41.1725],[30.2256,41.1706],[30.2255,41.1689],[30.2224,41.1699],[30.2272,41.1655],[30.2217,41.1594],[30.2174,41.1586],[30.2119,41.1611],[30.2119,41.1633],[30.206,41.164],[30.2061,41.1609],[30.1925,41.1615],[30.191,41.1586],[30.1957,41.1577],[30.1971,41.153],[30.191,41.1461],[30.1874,41.1465],[30.1875,41.1493],[30.1824,41.1486],[30.1781,41.1533],[30.1798,41.1487],[30.1766,41.1458],[30.1695,41.1434],[30.1681,41.1449],[30.1552,41.1388],[30.1403,41.1425],[30.1182,41.1434],[30.1108,41.1419],[30.1056,41.137],[30.1024,41.138],[30.101,41.1355],[30.0985,41.1369],[30.0989,41.1404],[30.0939,41.1376],[30.0868,41.1398],[30.0771,41.1389],[30.0768,41.1352],[30.073,41.1339],[30.0541,41.1385],[30.0522,41.1363],[30.0482,41.1373],[30.0463,41.1342],[30.0435,41.1371],[30.0308,41.1399],[30.025,41.1397],[30.0203,41.1347],[30.0173,41.1354],[30.0176,41.1379],[30.0168,41.1387],[30.0081,41.1385],[30.0052,41.1363],[30.0022,41.1385],[29.9989,41.1389],[30.0027,41.1368],[30.0016,41.1356],[30.0001,41.1377],[29.9974,41.1373],[29.9975,41.1402],[29.991,41.1347],[29.9835,41.1366],[29.9794,41.1346],[29.9705,41.1405],[29.9647,41.1409],[29.9594,41.1373],[29.9492,41.1403],[29.9461,41.1379],[29.9403,41.1409],[29.9199,41.1422],[29.9191,41.1401],[29.9141,41.1403],[29.9146,41.126],[29.9095,41.121],[29.9096,41.1194],[29.9134,41.1207],[29.9143,41.1202],[29.9115,41.1184],[29.9156,41.1101],[29.913,41.1077],[29.9166,41.1049],[29.915,41.101],[29.9285,41.097],[29.9436,41.0975],[29.949,41.0999],[29.955,41.0987],[29.9588,41.0945],[29.9561,41.0894],[29.9576,41.0842],[29.955,41.0837],[29.9544,41.0803],[29.9361,41.0869],[29.9278,41.0864],[29.9147,41.0899],[29.9107,41.0881],[29.9038,41.0918],[29.8915,41.093],[29.8926,41.0857],[29.8869,41.0804],[29.8927,41.0708],[29.8928,41.0641],[29.8871,41.0632],[29.887,41.0582],[29.881,41.0544],[29.8803,41.0421],[29.8685,41.0403],[29.8622,41.0309],[29.8519,41.0268],[29.8453,41.0203],[29.8409,41.0208],[29.8341,41.0164],[29.8341,41.0157],[29.8229,41.0132],[29.8138,41.0146],[29.8086,41.0202],[29.7943,41.0191],[29.7935,41.0179],[29.7934,41.0201],[29.7857,41.0215],[29.7784,41.0274],[29.7712,41.0252],[29.7564,41.0266],[29.7464,41.0343],[29.7428,41.0342],[29.7407,41.036],[29.7366,41.035],[29.7365,41.0405],[29.7324,41.0422],[29.7231,41.0316],[29.718,41.0317],[29.7179,41.0278],[29.7044,41.0345],[29.7057,41.0288],[29.6999,41.0284],[29.6964,41.0226],[29.7071,41.0126],[29.7135,41.0128],[29.7188,41.0085],[29.7181,41.003],[29.7117,41.0021],[29.7008,40.99],[29.692,40.9888],[29.691,40.9846],[29.6884,40.9839],[29.6909,40.9813],[29.6838,40.9771],[29.6835,40.97],[29.6791,40.966],[29.6733,40.9646],[29.6717,40.9664],[29.6633,40.9617],[29.6557,40.9641],[29.6553,40.9673],[29.6518,40.9694],[29.6336,40.971],[29.6136,40.9812],[29.6069,40.9814],[29.6049,40.9862],[29.6069,40.9908],[29.6104,40.9925],[29.6102,41.0064],[29.6034,41.007],[29.5992,41.0042],[29.6019,41.0125],[29.5972,41.0204],[29.6003,41.0266],[29.5973,41.0289],[29.578,41.0326],[29.5745,41.0353],[29.5734,41.0328],[29.5705,41.0332],[29.5581,41.0392],[29.5535,41.0389],[29.5507,41.0354],[29.5386,41.0368],[29.5372,41.0332],[29.532,41.0341],[29.5283,41.0319],[29.5225,41.0421],[29.5175,41.044],[29.5116,41.0402],[29.5086,41.0417],[29.5079,41.0362],[29.5019,41.032],[29.4997,41.0177],[29.4928,41.0099],[29.5017,41.001],[29.5063,40.9993],[29.5059,40.988],[29.5008,40.9868],[29.4895,40.9769],[29.4842,40.9752],[29.4812,40.9696],[29.4846,40.9687],[29.4845,40.965],[29.479,40.9619],[29.4788,40.9582],[29.4756,40.9595],[29.47,40.9517],[29.4633,40.951],[29.455,40.9543],[29.452,40.9475],[29.4431,40.9443],[29.4372,40.9388],[29.4394,40.9365],[29.4383,40.9339],[29.4421,40.9329],[29.4417,40.9201],[29.4437,40.9161],[29.4503,40.9154],[29.4522,40.9171],[29.4564,40.9124],[29.4421,40.9005],[29.4158,40.8973],[29.4138,40.8792],[29.4069,40.8801],[29.3793,40.8723],[29.3644,40.8591],[29.368,40.8557],[29.3616,40.8491],[29.371,40.8378],[29.3642,40.8271],[29.3623,40.8163],[29.3499,40.8245],[29.3391,40.8098],[29.3425,40.8086],[29.3467,40.8019],[29.3437,40.8015],[29.3471,40.8013],[29.3478,40.7989],[29.3459,40.7983],[29.3448,40.7969],[29.3497,40.7941],[29.3466,40.7903],[29.3373,40.7929],[29.3372,40.79],[29.3334,40.7903]]],[[[30.2555,41.2116],[30.258,41.2156],[30.2609,41.215],[30.2608,41.2118],[30.2634,41.2177],[30.2576,41.2172],[30.2555,41.2116]]]]}}]}</script>
+<script id="data-districts" type="application/json">{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"name":"Başiskele","osm_id":"relation/1211497"},"geometry":{"type":"Polygon","coordinates":[[[29.8473,40.7294],[29.8545,40.7192],[29.8547,40.7119],[29.8586,40.7138],[29.8576,40.7096],[29.8611,40.7086],[29.861,40.7055],[29.8744,40.7063],[29.8719,40.7032],[29.8778,40.7022],[29.8781,40.6975],[29.8646,40.6872],[29.8652,40.685],[29.8694,40.6824],[29.8801,40.6826],[29.8843,40.672],[29.8802,40.6675],[29.8922,40.6688],[29.896,40.6667],[29.8932,40.6631],[29.8992,40.6631],[29.896,40.6607],[29.8971,40.6556],[29.8926,40.6537],[29.8927,40.6495],[29.8981,40.6497],[29.8988,40.6462],[29.9041,40.6456],[29.9053,40.6484],[29.9064,40.6481],[29.9097,40.6428],[29.9063,40.6413],[29.9068,40.6384],[29.9025,40.6412],[29.9042,40.6383],[29.9025,40.6321],[29.9098,40.6295],[29.9137,40.6157],[29.9119,40.6135],[29.8979,40.6123],[29.8884,40.6028],[29.8858,40.593],[29.8857,40.5902],[29.8906,40.5878],[29.8917,40.5819],[29.8965,40.579],[29.8958,40.5741],[29.9026,40.5707],[29.9021,40.568],[29.9081,40.5605],[29.905,40.5577],[29.9096,40.5506],[29.9056,40.5538],[29.9033,40.5445],[29.9053,40.5301],[29.9754,40.5546],[29.9989,40.5662],[30.031,40.5748],[30.0382,40.5781],[30.0466,40.5899],[30.0534,40.5936],[30.0231,40.5989],[30.0244,40.615],[30.0214,40.6219],[30.0261,40.6395],[30.0212,40.6458],[30.0093,40.6465],[30.0003,40.6429],[29.9949,40.6447],[30.0034,40.6575],[29.9998,40.6593],[30.0046,40.6619],[30.0065,40.6603],[30.0168,40.6637],[30.0202,40.6627],[30.0076,40.6722],[30.0082,40.6892],[30.0024,40.6977],[30.009,40.7057],[30.0148,40.7081],[29.9994,40.7114],[29.9981,40.7217],[30.0052,40.7236],[30.0066,40.7286],[30.0001,40.7279],[29.9986,40.7315],[29.9901,40.7375],[29.9955,40.7389],[29.9881,40.7585],[29.9663,40.7616],[29.9554,40.7433],[29.956,40.7295],[29.9539,40.7254],[29.9352,40.7184],[29.9302,40.7182],[29.9296,40.7209],[29.9285,40.7208],[29.9292,40.7178],[29.921,40.7179],[29.9164,40.7143],[29.9047,40.7139],[29.898,40.7175],[29.8883,40.7146],[29.8905,40.7179],[29.8871,40.7146],[29.8856,40.7175],[29.8721,40.7158],[29.8717,40.7186],[29.8759,40.7193],[29.8755,40.7203],[29.8772,40.7208],[29.8778,40.7237],[29.8769,40.7209],[29.8709,40.7192],[29.8696,40.7202],[29.8738,40.7219],[29.8732,40.7242],[29.868,40.7284],[29.8588,40.7272],[29.8473,40.7294]]]}},{"type":"Feature","properties":{"name":"Çayırova","osm_id":"relation/1211204"},"geometry":{"type":"Polygon","coordinates":[[[29.3616,40.8491],[29.3711,40.8378],[29.3642,40.8271],[29.3623,40.8164],[29.3683,40.8116],[29.3728,40.8148],[29.3751,40.8206],[29.3816,40.8232],[29.3939,40.8165],[29.4112,40.8144],[29.4164,40.8229],[29.4152,40.828],[29.4203,40.8323],[29.4246,40.8326],[29.4239,40.8371],[29.4287,40.8449],[29.4231,40.8489],[29.42,40.8618],[29.422,40.8652],[29.4136,40.8737],[29.4137,40.8791],[29.4069,40.8801],[29.3793,40.8723],[29.3644,40.8591],[29.3681,40.8558],[29.3616,40.8491]]]}},{"type":"Feature","properties":{"name":"Darıca","osm_id":"relation/1211490"},"geometry":{"type":"Polygon","coordinates":[[[29.3334,40.7903],[29.3362,40.788],[29.3338,40.7859],[29.3405,40.7849],[29.3444,40.7874],[29.3508,40.7811],[29.3536,40.7703],[29.3493,40.7675],[29.3517,40.766],[29.3545,40.7554],[29.3628,40.7581],[29.364,40.7578],[29.3635,40.7572],[29.3649,40.7564],[29.3725,40.7573],[29.3859,40.7548],[29.3855,40.7536],[29.3876,40.752],[29.3865,40.7543],[29.3878,40.7527],[29.3961,40.7549],[29.4146,40.7649],[29.4158,40.7713],[29.4217,40.7749],[29.4165,40.7822],[29.3967,40.7884],[29.3876,40.794],[29.377,40.7949],[29.379,40.7999],[29.3684,40.8065],[29.3667,40.8032],[29.3459,40.7983],[29.3448,40.7969],[29.3498,40.7943],[29.3467,40.7902],[29.3373,40.7929],[29.3373,40.7899],[29.3334,40.7903]]]}},{"type":"Feature","properties":{"name":"Derince","osm_id":"relation/1211495"},"geometry":{"type":"Polygon","coordinates":[[[29.79,40.969],[29.796,40.9624],[29.7941,40.96],[29.7972,40.9579],[29.7975,40.9535],[29.803,40.9513],[29.8032,40.9445],[29.8096,40.9296],[29.809,40.9207],[29.8146,40.9138],[29.8137,40.9114],[29.8351,40.9066],[29.8511,40.8935],[29.8468,40.8894],[29.8507,40.8812],[29.846,40.8778],[29.8431,40.8679],[29.8492,40.8593],[29.8399,40.8605],[29.8424,40.8559],[29.8335,40.8521],[29.8325,40.8504],[29.8364,40.8472],[29.8339,40.8374],[29.8282,40.8325],[29.825,40.8244],[29.8194,40.8238],[29.816,40.8155],[29.8072,40.8142],[29.809,40.8067],[29.8021,40.7989],[29.8049,40.7962],[29.805,40.7873],[29.8032,40.784],[29.7946,40.7815],[29.7954,40.7772],[29.8046,40.7789],[29.8059,40.7755],[29.8052,40.7679],[29.7994,40.7607],[29.7981,40.7488],[29.7946,40.7434],[29.803,40.7486],[29.8115,40.7496],[29.8222,40.7501],[29.8254,40.7494],[29.8264,40.7474],[29.8247,40.7472],[29.8247,40.7471],[29.8315,40.7472],[29.8387,40.7525],[29.8378,40.7477],[29.8432,40.7482],[29.8432,40.7526],[29.8556,40.7496],[29.8539,40.7503],[29.855,40.7522],[29.8598,40.754],[29.8606,40.7522],[29.8607,40.7523],[29.8598,40.754],[29.8616,40.7527],[29.8624,40.7544],[29.8608,40.7576],[29.8581,40.7575],[29.8542,40.767],[29.8571,40.7686],[29.8591,40.7757],[29.8588,40.7844],[29.8554,40.7918],[29.8596,40.7953],[29.859,40.8054],[29.8629,40.8087],[29.8626,40.8117],[29.8675,40.8121],[29.8692,40.8156],[29.8692,40.8178],[29.8631,40.8221],[29.8716,40.8278],[29.8796,40.8288],[29.8888,40.8333],[29.899,40.841],[29.9183,40.8369],[29.9199,40.8347],[29.9304,40.8381],[29.9296,40.8406],[29.9331,40.8442],[29.9373,40.8573],[29.9326,40.8589],[29.9323,40.8637],[29.9373,40.8639],[29.941,40.8707],[29.9314,40.8796],[29.9282,40.8873],[29.9323,40.8913],[29.9324,40.8957],[29.9382,40.8988],[29.9357,40.9026],[29.9415,40.9058],[29.929,40.9042],[29.928,40.9078],[29.929,40.9154],[29.935,40.9209],[29.9368,40.9301],[29.9318,40.9339],[29.9243,40.9319],[29.9137,40.9414],[29.9084,40.9429],[29.9141,40.9446],[29.9162,40.9474],[29.9144,40.9502],[29.9176,40.9534],[29.9265,40.9569],[29.9241,40.9624],[29.9198,40.9645],[29.908,40.962],[29.9026,40.9658],[29.8948,40.9646],[29.8923,40.9662],[29.8812,40.9568],[29.8711,40.9613],[29.8751,40.9732],[29.8695,40.9799],[29.8555,40.9804],[29.8515,40.9865],[29.846,40.9891],[29.8485,40.9911],[29.8492,41.0045],[29.8439,41.0042],[29.8386,41.0089],[29.8395,41.0105],[29.8361,41.0113],[29.8348,41.0158],[29.8228,41.0132],[29.8138,41.0146],[29.8086,41.0202],[29.7943,41.0191],[29.7932,41.0151],[29.7966,41.012],[29.7946,41.0049],[29.7984,41.0037],[29.7999,40.9998],[29.7983,40.9955],[29.7944,40.9938],[29.7928,40.9868],[29.7955,40.9823],[29.79,40.969]]]}},{"type":"Feature","properties":{"name":"Dilovası","osm_id":"relation/1211488"},"geometry":{"type":"Polygon","coordinates":[[[29.504,40.7789],[29.5159,40.7669],[29.5231,40.7689],[29.5228,40.7641],[29.5234,40.7662],[29.5266,40.7665],[29.5267,40.7643],[29.5275,40.7666],[29.5283,40.7636],[29.5342,40.7637],[29.5344,40.7667],[29.539,40.7649],[29.5362,40.7681],[29.5389,40.7694],[29.5422,40.7695],[29.5407,40.7677],[29.5435,40.7702],[29.5443,40.7667],[29.5439,40.7691],[29.5456,40.7674],[29.5447,40.7694],[29.5473,40.7685],[29.5456,40.7699],[29.5524,40.7721],[29.5685,40.7667],[29.5732,40.7668],[29.5968,40.7765],[29.5958,40.794],[29.5999,40.7948],[29.6062,40.8025],[29.6084,40.8024],[29.6088,40.8089],[29.615,40.8207],[29.6195,40.8221],[29.6257,40.8298],[29.6314,40.8325],[29.65,40.8338],[29.6698,40.8414],[29.6764,40.8566],[29.6818,40.8632],[29.6788,40.8641],[29.6802,40.8714],[29.6751,40.8759],[29.6784,40.8813],[29.6826,40.8821],[29.6864,40.8862],[29.6772,40.8851],[29.6684,40.8885],[29.665,40.8874],[29.6573,40.8903],[29.6313,40.8931],[29.6299,40.8969],[29.6182,40.9034],[29.6102,40.8984],[29.5945,40.8957],[29.5896,40.9005],[29.5894,40.9052],[29.5874,40.9054],[29.5755,40.8977],[29.5707,40.8903],[29.5563,40.8868],[29.5459,40.8788],[29.5259,40.8713],[29.5197,40.8634],[29.5227,40.8544],[29.5147,40.8483],[29.5146,40.8455],[29.5175,40.844],[29.5167,40.8415],[29.5241,40.8285],[29.5218,40.8268],[29.5277,40.8206],[29.5334,40.8191],[29.5246,40.8155],[29.5307,40.8118],[29.5305,40.805],[29.5336,40.7992],[29.5293,40.7939],[29.5304,40.7896],[29.5223,40.8],[29.5126,40.7971],[29.5107,40.7949],[29.5161,40.7841],[29.504,40.7789]]]}},{"type":"Feature","properties":{"name":"Gebze","osm_id":"relation/1211496"},"geometry":{"type":"Polygon","coordinates":[[[29.3391,40.8098],[29.3425,40.8086],[29.3469,40.8016],[29.3437,40.8015],[29.347,40.8015],[29.348,40.7985],[29.3667,40.8032],[29.3684,40.8065],[29.379,40.7999],[29.377,40.7949],[29.3876,40.794],[29.3967,40.7884],[29.4165,40.7822],[29.4217,40.7749],[29.4158,40.7713],[29.4146,40.7649],[29.4378,40.7714],[29.4499,40.7683],[29.4629,40.7725],[29.4686,40.7716],[29.4726,40.7754],[29.4905,40.7806],[29.5041,40.779],[29.5161,40.7841],[29.5107,40.7952],[29.5172,40.7998],[29.5249,40.7985],[29.527,40.792],[29.5304,40.7896],[29.5293,40.7939],[29.5339,40.8006],[29.5305,40.805],[29.5307,40.8118],[29.5246,40.8155],[29.5334,40.8191],[29.5277,40.8206],[29.5218,40.8268],[29.5241,40.8285],[29.5167,40.8415],[29.5175,40.844],[29.5146,40.8455],[29.5147,40.8483],[29.5227,40.8544],[29.5197,40.8634],[29.5259,40.8713],[29.5459,40.8788],[29.5563,40.8868],[29.5707,40.8903],[29.5755,40.8977],[29.5874,40.9054],[29.5894,40.9052],[29.5896,40.9005],[29.5945,40.8957],[29.6102,40.8984],[29.6182,40.9034],[29.6299,40.8969],[29.6313,40.8931],[29.6832,40.8849],[29.6906,40.8891],[29.7029,40.9117],[29.708,40.9099],[29.7294,40.9226],[29.7342,40.9334],[29.7417,40.9378],[29.7354,40.9402],[29.7395,40.9444],[29.7383,40.9466],[29.7295,40.9503],[29.7346,40.9523],[29.7335,40.9635],[29.7367,40.968],[29.7365,40.9744],[29.74,40.9772],[29.7375,40.9786],[29.7397,40.9812],[29.7371,40.9881],[29.7474,40.9938],[29.7512,41.0028],[29.749,41.0064],[29.7527,41.0071],[29.7516,41.0133],[29.7437,41.0214],[29.7458,41.0232],[29.7424,41.0276],[29.7455,41.0318],[29.7407,41.036],[29.7364,41.0348],[29.7365,41.0405],[29.7324,41.0422],[29.723,41.0315],[29.718,41.0317],[29.7181,41.0275],[29.7044,41.0345],[29.7058,41.0286],[29.6999,41.0284],[29.6964,41.0226],[29.7071,41.0126],[29.7135,41.0128],[29.7189,41.0084],[29.7181,41.0029],[29.7117,41.0021],[29.7008,40.99],[29.692,40.9888],[29.691,40.9845],[29.6884,40.9839],[29.6911,40.9813],[29.6838,40.9771],[29.6835,40.97],[29.6791,40.966],[29.6732,40.9645],[29.6717,40.9664],[29.6633,40.9617],[29.6556,40.9641],[29.6553,40.9673],[29.6518,40.9694],[29.6336,40.971],[29.6136,40.9812],[29.6069,40.9813],[29.6049,40.9862],[29.6069,40.9908],[29.6104,40.9925],[29.6102,41.0064],[29.6034,41.007],[29.5989,41.0034],[29.6019,41.0125],[29.5972,41.0205],[29.6003,41.0266],[29.5973,41.0289],[29.578,41.0326],[29.5745,41.0353],[29.5735,41.0327],[29.5705,41.0332],[29.5581,41.0392],[29.5535,41.0389],[29.5508,41.0354],[29.5386,41.0368],[29.5373,41.0331],[29.532,41.0341],[29.5282,41.0317],[29.5225,41.0421],[29.5175,41.044],[29.5115,41.0401],[29.5086,41.0417],[29.5079,41.0362],[29.5019,41.032],[29.4997,41.0177],[29.4928,41.0099],[29.5017,41.001],[29.5063,40.9994],[29.5059,40.9879],[29.5008,40.9868],[29.4894,40.9769],[29.4842,40.9752],[29.4812,40.9696],[29.4847,40.9688],[29.4845,40.965],[29.479,40.9619],[29.479,40.958],[29.4756,40.9595],[29.47,40.9517],[29.4633,40.951],[29.455,40.9543],[29.452,40.9475],[29.4431,40.9443],[29.4372,40.9388],[29.4395,40.9365],[29.4383,40.9339],[29.4421,40.9331],[29.4417,40.9201],[29.4437,40.9161],[29.4503,40.9154],[29.4521,40.9173],[29.4565,40.9126],[29.4547,40.9104],[29.4421,40.9005],[29.4158,40.8973],[29.4134,40.8745],[29.4219,40.8655],[29.42,40.8618],[29.4224,40.851],[29.4287,40.8449],[29.4239,40.8371],[29.4246,40.8326],[29.4203,40.8323],[29.4152,40.828],[29.4146,40.8188],[29.4112,40.8144],[29.4075,40.814],[29.3939,40.8165],[29.3845,40.8227],[29.3799,40.8231],[29.3751,40.8206],[29.3728,40.8148],[29.3683,40.8116],[29.3499,40.8245],[29.3391,40.8098]]]}},{"type":"Feature","properties":{"name":"Gölcük","osm_id":"relation/1211494"},"geometry":{"type":"Polygon","coordinates":[[[29.6829,40.6857],[29.6928,40.6872],[29.6929,40.6801],[29.6978,40.6769],[29.6996,40.6713],[29.7218,40.6724],[29.7059,40.6632],[29.7112,40.6597],[29.7053,40.6548],[29.6996,40.6546],[29.6956,40.6496],[29.6848,40.6489],[29.6961,40.6257],[29.7036,40.6231],[29.7074,40.6175],[29.7052,40.6118],[29.7333,40.6107],[29.7406,40.6065],[29.7738,40.5987],[29.7765,40.596],[29.8121,40.5843],[29.8584,40.5842],[29.87,40.5816],[29.8836,40.5732],[29.8944,40.5724],[29.8965,40.579],[29.8917,40.5819],[29.8906,40.5878],[29.8857,40.5902],[29.8867,40.5998],[29.8979,40.6123],[29.9119,40.6135],[29.9137,40.6157],[29.9098,40.6295],[29.9025,40.6321],[29.9042,40.6383],[29.9025,40.6412],[29.9068,40.6384],[29.9063,40.6413],[29.9097,40.6428],[29.9083,40.6457],[29.9064,40.6481],[29.9041,40.6456],[29.8988,40.6462],[29.8981,40.6497],[29.8927,40.6495],[29.8926,40.6537],[29.8971,40.6556],[29.896,40.6607],[29.8992,40.6631],[29.8932,40.6631],[29.896,40.6667],[29.8922,40.6688],[29.8802,40.6675],[29.8843,40.672],[29.8827,40.6799],[29.8787,40.6838],[29.8694,40.6824],[29.8645,40.6861],[29.8781,40.6975],[29.8778,40.7022],[29.8719,40.7032],[29.8744,40.7063],[29.861,40.7055],[29.8611,40.7086],[29.8576,40.7096],[29.8586,40.7138],[29.8547,40.7119],[29.8545,40.7192],[29.8468,40.7291],[29.832,40.7219],[29.8197,40.7265],[29.8137,40.726],[29.8138,40.724],[29.808,40.725],[29.8116,40.7276],[29.8102,40.7288],[29.8143,40.7299],[29.8084,40.7298],[29.7954,40.7266],[29.7911,40.722],[29.7813,40.7222],[29.7733,40.7186],[29.7517,40.7178],[29.7231,40.7106],[29.7151,40.7118],[29.7057,40.7078],[29.6889,40.7067],[29.683,40.7021],[29.6854,40.6982],[29.6932,40.7005],[29.6937,40.6964],[29.687,40.6919],[29.6829,40.6857]]]}},{"type":"Feature","properties":{"name":"İzmit","osm_id":"relation/1211493"},"geometry":{"type":"Polygon","coordinates":[[[29.8542,40.7671],[29.8581,40.7575],[29.8608,40.7576],[29.8628,40.7542],[29.8671,40.7582],[29.8765,40.7578],[29.8812,40.7599],[29.9061,40.7584],[29.9144,40.761],[29.9373,40.7561],[29.9421,40.7478],[29.9396,40.7454],[29.9414,40.7394],[29.9387,40.7357],[29.9417,40.7354],[29.939,40.735],[29.9412,40.7306],[29.9383,40.7203],[29.9507,40.7234],[29.9549,40.7265],[29.9554,40.7433],[29.9663,40.7616],[29.9965,40.7581],[29.998,40.763],[30.0021,40.7636],[30.0035,40.7667],[30.0253,40.7653],[30.0436,40.7689],[30.0456,40.7728],[30.0544,40.7724],[30.0552,40.7766],[30.0594,40.7769],[30.0691,40.7731],[30.0719,40.769],[30.0854,40.766],[30.0885,40.7642],[30.0913,40.7576],[30.0985,40.7561],[30.1041,40.7609],[30.1185,40.7653],[30.1246,40.7751],[30.1314,40.7796],[30.1352,40.7802],[30.1415,40.7741],[30.1527,40.7873],[30.1571,40.7833],[30.1588,40.7751],[30.1712,40.7701],[30.1767,40.7749],[30.187,40.7776],[30.1896,40.7838],[30.1955,40.78],[30.2013,40.7815],[30.2039,40.7851],[30.2073,40.7838],[30.2068,40.7809],[30.2197,40.7799],[30.2193,40.7829],[30.2273,40.783],[30.2169,40.7947],[30.223,40.8028],[30.227,40.8036],[30.2171,40.8126],[30.2156,40.8172],[30.2176,40.8186],[30.2154,40.8207],[30.2176,40.8217],[30.2172,40.8277],[30.2207,40.8279],[30.225,40.8367],[30.2269,40.8347],[30.2297,40.8382],[30.2291,40.8478],[30.2351,40.8477],[30.2387,40.8445],[30.2481,40.8445],[30.2531,40.8475],[30.2569,40.8456],[30.2566,40.8536],[30.2527,40.8576],[30.255,40.8597],[30.2581,40.8587],[30.2675,40.8659],[30.2577,40.8798],[30.2597,40.8828],[30.2569,40.8884],[30.2466,40.8934],[30.2361,40.8953],[30.2339,40.8935],[30.2332,40.8967],[30.2363,40.9028],[30.228,40.9],[30.2265,40.9034],[30.2288,40.9071],[30.2375,40.9116],[30.225,40.9189],[30.2157,40.9327],[30.2026,40.9267],[30.1942,40.9281],[30.1856,40.9255],[30.1792,40.9315],[30.1707,40.9225],[30.1697,40.9184],[30.1737,40.9133],[30.1725,40.9112],[30.1759,40.9122],[30.1828,40.9012],[30.1671,40.9002],[30.1655,40.8947],[30.16,40.8913],[30.1546,40.8812],[30.1439,40.8822],[30.1426,40.8793],[30.1259,40.8766],[30.1176,40.8801],[30.1097,40.8727],[30.0838,40.8752],[30.0874,40.8782],[30.0842,40.8836],[30.0818,40.8832],[30.0806,40.8885],[30.0668,40.8955],[30.0702,40.9009],[30.0652,40.9009],[30.0654,40.9033],[30.0626,40.9039],[30.0646,40.9053],[30.0633,40.9067],[30.0477,40.9107],[30.0423,40.9173],[30.05,40.9269],[30.0554,40.9273],[30.0536,40.9308],[30.0582,40.9398],[30.0615,40.9395],[30.0603,40.943],[30.0575,40.9437],[30.0603,40.9443],[30.059,40.9486],[30.0538,40.9471],[30.0511,40.9422],[30.0426,40.9377],[30.0432,40.9349],[30.0371,40.9363],[30.0374,40.9331],[30.0336,40.9333],[30.034,40.9357],[30.0287,40.9335],[30.0267,40.9364],[30.0336,40.9397],[30.0246,40.9453],[30.0256,40.9505],[30.0131,40.9541],[30.0069,40.9522],[30.0005,40.9535],[29.9925,40.9444],[29.9958,40.9442],[29.9942,40.9421],[29.9987,40.9393],[29.9956,40.9356],[29.9903,40.9366],[29.9858,40.9328],[29.9834,40.936],[29.9849,40.9377],[29.9813,40.9397],[29.9695,40.9399],[29.9648,40.9538],[29.9566,40.9562],[29.9584,40.9585],[29.9559,40.9653],[29.9571,40.969],[29.9501,40.9682],[29.946,40.9719],[29.9423,40.9707],[29.9373,40.9633],[29.9322,40.963],[29.926,40.9595],[29.9265,40.9569],[29.9176,40.9534],[29.9144,40.9502],[29.9162,40.9474],[29.9141,40.9446],[29.9084,40.9429],[29.9137,40.9414],[29.9243,40.9319],[29.9318,40.9339],[29.9368,40.9301],[29.935,40.9209],[29.929,40.9154],[29.928,40.9078],[29.929,40.9042],[29.934,40.9059],[29.9415,40.9058],[29.9357,40.9026],[29.9382,40.8988],[29.9324,40.8957],[29.9323,40.8913],[29.9282,40.8873],[29.9314,40.8796],[29.941,40.8707],[29.9373,40.8639],[29.9323,40.8637],[29.9326,40.8589],[29.9373,40.8573],[29.9331,40.8442],[29.9296,40.8406],[29.9304,40.8381],[29.9199,40.8347],[29.9183,40.8369],[29.899,40.841],[29.8888,40.8333],[29.8645,40.8235],[29.8631,40.8221],[29.8692,40.8178],[29.8692,40.8156],[29.8675,40.8121],[29.8626,40.8117],[29.8629,40.8087],[29.859,40.8054],[29.8596,40.7953],[29.8554,40.7916],[29.8588,40.7844],[29.8591,40.7757],[29.8571,40.7686],[29.8542,40.7671]]]}},{"type":"Feature","properties":{"name":"Kandıra","osm_id":"relation/1211491"},"geometry":{"type":"MultiPolygon","coordinates":[[[[29.8341,41.0164],[29.8361,41.0113],[29.8395,41.0105],[29.8386,41.0089],[29.8439,41.0042],[29.8492,41.0045],[29.8485,40.9911],[29.846,40.9891],[29.8515,40.9865],[29.8555,40.9804],[29.8695,40.9799],[29.8756,40.9721],[29.8715,40.9666],[29.8711,40.9613],[29.8812,40.9568],[29.8923,40.9662],[29.8948,40.9646],[29.9026,40.9658],[29.908,40.962],[29.9198,40.9645],[29.926,40.9595],[29.9373,40.9633],[29.9423,40.9707],[29.946,40.9719],[29.9501,40.9682],[29.9571,40.969],[29.9559,40.9653],[29.9584,40.9585],[29.9566,40.9562],[29.9648,40.9538],[29.9695,40.9399],[29.9813,40.9397],[29.9849,40.9377],[29.9834,40.936],[29.9858,40.9328],[29.9903,40.9366],[29.9956,40.9356],[29.9987,40.9393],[29.9942,40.9421],[29.9958,40.9442],[29.9925,40.9444],[30.0005,40.9535],[30.0069,40.9522],[30.0131,40.9541],[30.0256,40.9505],[30.0246,40.9453],[30.0336,40.9397],[30.0267,40.9364],[30.0287,40.9335],[30.034,40.9357],[30.0336,40.9333],[30.0374,40.9331],[30.0371,40.9363],[30.0432,40.9349],[30.0426,40.9377],[30.0511,40.9422],[30.0538,40.9471],[30.059,40.9486],[30.0603,40.9443],[30.0575,40.9437],[30.0603,40.943],[30.0615,40.9395],[30.0582,40.9398],[30.0536,40.9308],[30.0554,40.9273],[30.05,40.9269],[30.0423,40.9173],[30.0477,40.9107],[30.0633,40.9067],[30.0646,40.9053],[30.0626,40.9039],[30.0654,40.9033],[30.0652,40.9009],[30.0702,40.9009],[30.0668,40.8955],[30.0806,40.8885],[30.0818,40.8832],[30.0842,40.8836],[30.0874,40.8782],[30.0838,40.8752],[30.1097,40.8727],[30.1176,40.8801],[30.1259,40.8766],[30.1426,40.8793],[30.1439,40.8822],[30.1546,40.8812],[30.16,40.8913],[30.1655,40.8947],[30.1671,40.9002],[30.1828,40.9012],[30.1759,40.9122],[30.1725,40.9112],[30.1737,40.9133],[30.1697,40.9184],[30.1707,40.9225],[30.1792,40.9315],[30.1856,40.9255],[30.1942,40.9281],[30.2026,40.9267],[30.2157,40.9327],[30.225,40.9189],[30.2375,40.9116],[30.2288,40.9071],[30.2265,40.9034],[30.2284,40.8996],[30.2404,40.9056],[30.2541,40.908],[30.2629,40.9059],[30.2709,40.8974],[30.2909,40.8919],[30.2909,40.8953],[30.2938,40.8975],[30.2924,40.8999],[30.2955,40.903],[30.2917,40.9046],[30.2907,40.9106],[30.2825,40.9118],[30.2806,40.9177],[30.2745,40.9176],[30.2806,40.9215],[30.279,40.9248],[30.2841,40.9277],[30.2953,40.9278],[30.2773,40.9385],[30.2794,40.9447],[30.2852,40.9488],[30.2826,40.9522],[30.2905,40.9556],[30.288,40.9589],[30.2775,40.9563],[30.2768,40.9681],[30.2713,40.9741],[30.2691,40.9698],[30.2671,40.9757],[30.2606,40.9783],[30.2606,40.987],[30.251,40.9829],[30.2454,40.9767],[30.2373,40.98],[30.2379,40.9902],[30.2356,40.9929],[30.2385,40.9963],[30.235,41.0052],[30.2269,41.0153],[30.2282,41.0196],[30.2352,41.0196],[30.2436,41.0287],[30.246,41.027],[30.2497,41.0311],[30.2509,41.0374],[30.2578,41.04],[30.2616,41.0379],[30.2573,41.0467],[30.2645,41.0481],[30.2662,41.051],[30.254,41.0556],[30.2542,41.0626],[30.2473,41.0735],[30.244,41.0852],[30.2578,41.0853],[30.2663,41.0905],[30.2816,41.089],[30.291,41.0961],[30.2956,41.1028],[30.3058,41.1093],[30.3066,41.1125],[30.3234,41.1229],[30.3272,41.1386],[30.3259,41.1428],[30.3322,41.1556],[30.3397,41.1621],[30.3657,41.1684],[30.3658,41.1711],[30.3622,41.1738],[30.3671,41.1792],[30.3523,41.1853],[30.352,41.1878],[30.3495,41.1881],[30.3491,41.1928],[30.3423,41.1914],[30.3329,41.1949],[30.3302,41.1972],[30.3304,41.2008],[30.3242,41.201],[30.3179,41.1979],[30.3086,41.2007],[30.2954,41.2005],[30.2805,41.2039],[30.2708,41.2097],[30.2631,41.2076],[30.2626,41.2],[30.2559,41.1911],[30.2448,41.1869],[30.2345,41.1889],[30.2246,41.1868],[30.2307,41.1839],[30.2309,41.1798],[30.2334,41.178],[30.2293,41.1756],[30.2259,41.1765],[30.2273,41.1788],[30.2241,41.1782],[30.22,41.1754],[30.2222,41.1733],[30.2204,41.1725],[30.2257,41.1706],[30.2258,41.1687],[30.2224,41.1699],[30.2273,41.1655],[30.2217,41.1594],[30.2175,41.1586],[30.2118,41.1611],[30.2119,41.1633],[30.206,41.164],[30.2064,41.1609],[30.1925,41.1615],[30.191,41.1586],[30.1957,41.1578],[30.1971,41.1529],[30.191,41.146],[30.1873,41.1465],[30.1875,41.1493],[30.1824,41.1485],[30.1781,41.1533],[30.1798,41.1487],[30.1766,41.1458],[30.1693,41.1433],[30.1681,41.1449],[30.1551,41.1388],[30.1403,41.1425],[30.1182,41.1434],[30.1108,41.1419],[30.1055,41.1369],[30.1024,41.138],[30.1011,41.1353],[30.0985,41.1369],[30.0989,41.1404],[30.0939,41.1376],[30.0868,41.1398],[30.0771,41.1389],[30.0769,41.1352],[30.073,41.1339],[30.0541,41.1385],[30.0523,41.1362],[30.0482,41.1373],[30.0465,41.1339],[30.0435,41.1371],[30.0308,41.1399],[30.025,41.1397],[30.0204,41.1346],[30.0172,41.1354],[30.0176,41.1379],[30.0174,41.1383],[30.0168,41.1387],[30.0081,41.1385],[30.0052,41.1362],[30.0022,41.1385],[29.9989,41.1389],[30.0029,41.1367],[30.0015,41.1353],[30.0001,41.1377],[29.9973,41.1371],[29.9975,41.1402],[29.991,41.1346],[29.9835,41.1366],[29.9794,41.1345],[29.9705,41.1405],[29.9647,41.1409],[29.9595,41.1373],[29.9492,41.1403],[29.9461,41.1378],[29.9403,41.1409],[29.9199,41.1422],[29.9193,41.1401],[29.9141,41.1403],[29.9146,41.1259],[29.9095,41.121],[29.9096,41.1194],[29.9136,41.1208],[29.9145,41.1201],[29.9115,41.1184],[29.9157,41.11],[29.913,41.1077],[29.9167,41.1049],[29.915,41.101],[29.9285,41.097],[29.9436,41.0975],[29.949,41.0999],[29.955,41.0987],[29.9588,41.0945],[29.9561,41.0894],[29.9577,41.084],[29.955,41.0837],[29.9545,41.0801],[29.9361,41.0869],[29.9278,41.0864],[29.9147,41.0899],[29.9108,41.088],[29.9038,41.0918],[29.8915,41.093],[29.8926,41.0857],[29.8869,41.0804],[29.8927,41.0708],[29.8928,41.0639],[29.8871,41.0632],[29.887,41.0582],[29.881,41.0544],[29.8804,41.042],[29.8685,41.0403],[29.8622,41.0309],[29.8519,41.0268],[29.8453,41.0202],[29.8409,41.0208],[29.8341,41.0164]]],[[[30.2555,41.2116],[30.2578,41.2156],[30.261,41.2151],[30.2608,41.2118],[30.2634,41.2177],[30.2576,41.2172],[30.2555,41.2116]]]]}},{"type":"Feature","properties":{"name":"Karamürsel","osm_id":"relation/1211489"},"geometry":{"type":"Polygon","coordinates":[[[29.4812,40.5603],[29.4848,40.5563],[29.4917,40.5556],[29.497,40.5416],[29.4938,40.5369],[29.4986,40.5235],[29.5062,40.5299],[29.5148,40.5295],[29.5234,40.5251],[29.5314,40.5314],[29.5442,40.5335],[29.5528,40.5298],[29.5527,40.5256],[29.5587,40.5295],[29.5562,40.5364],[29.5607,40.5409],[29.5679,40.5342],[29.5717,40.5367],[29.5719,40.5396],[29.5799,40.5403],[29.5811,40.5438],[29.5873,40.5392],[29.5944,40.5443],[29.5966,40.5444],[29.5972,40.5412],[29.6008,40.5426],[29.5991,40.5402],[29.604,40.5405],[29.6063,40.5434],[29.6076,40.5412],[29.6146,40.5424],[29.6145,40.5448],[29.6159,40.5427],[29.6167,40.5426],[29.618,40.5456],[29.6254,40.545],[29.6353,40.5562],[29.6386,40.5543],[29.642,40.556],[29.6439,40.5653],[29.6543,40.5715],[29.6602,40.5705],[29.6645,40.577],[29.6841,40.5898],[29.6862,40.6028],[29.6831,40.6029],[29.6834,40.6056],[29.6969,40.6066],[29.6994,40.6113],[29.7075,40.6167],[29.7036,40.6231],[29.6961,40.6257],[29.6848,40.6489],[29.6956,40.6496],[29.6996,40.6546],[29.7053,40.6548],[29.7112,40.6597],[29.7059,40.6632],[29.7218,40.6724],[29.6996,40.6713],[29.6978,40.6769],[29.6929,40.6801],[29.6928,40.6872],[29.6829,40.6857],[29.6942,40.6985],[29.6932,40.7005],[29.6854,40.6982],[29.683,40.7021],[29.6845,40.7054],[29.6781,40.7029],[29.6654,40.7051],[29.6442,40.6958],[29.6186,40.6965],[29.6114,40.6931],[29.5958,40.6923],[29.5854,40.6884],[29.5715,40.6891],[29.5583,40.6866],[29.5504,40.6751],[29.5307,40.6656],[29.5357,40.6629],[29.5389,40.6557],[29.5246,40.654],[29.5237,40.6514],[29.499,40.645],[29.4991,40.6346],[29.4966,40.6317],[29.4999,40.6292],[29.4984,40.622],[29.5025,40.6167],[29.5027,40.6098],[29.4929,40.5914],[29.5015,40.589],[29.5003,40.5848],[29.5022,40.5832],[29.4968,40.5794],[29.4996,40.5765],[29.4948,40.5711],[29.4955,40.5686],[29.4875,40.5687],[29.4812,40.5603]]]}},{"type":"Feature","properties":{"name":"Kartepe","osm_id":"relation/1211033"},"geometry":{"type":"Polygon","coordinates":[[[29.9878,40.7574],[29.9955,40.7389],[29.9901,40.7375],[29.9986,40.7315],[30.0001,40.7279],[30.0066,40.7286],[30.0052,40.7236],[29.9981,40.7217],[29.9994,40.7114],[30.0148,40.7081],[30.009,40.7057],[30.0024,40.6977],[30.0082,40.6892],[30.0076,40.6722],[30.0202,40.6627],[30.0168,40.6637],[30.0065,40.6603],[30.0046,40.6619],[29.9998,40.6593],[30.0034,40.6575],[29.9949,40.6447],[30.0003,40.6429],[30.0093,40.6465],[30.0212,40.6458],[30.0261,40.6395],[30.0214,40.6219],[30.0244,40.615],[30.0231,40.5989],[30.0534,40.5936],[30.0616,40.5925],[30.1034,40.6012],[30.1152,40.6079],[30.1172,40.6154],[30.1226,40.6153],[30.1262,40.622],[30.1358,40.6295],[30.1369,40.636],[30.1462,40.6456],[30.1461,40.651],[30.1532,40.6582],[30.16,40.6758],[30.1583,40.6841],[30.1611,40.698],[30.1553,40.7052],[30.1564,40.712],[30.1849,40.7153],[30.2621,40.7184],[30.2536,40.7352],[30.2538,40.7397],[30.2436,40.749],[30.2412,40.7557],[30.2446,40.7601],[30.2415,40.7621],[30.2455,40.7677],[30.2433,40.774],[30.237,40.7828],[30.2296,40.784],[30.2193,40.7829],[30.2197,40.7799],[30.2068,40.7809],[30.2073,40.7838],[30.2039,40.7851],[30.2013,40.7815],[30.1955,40.78],[30.1896,40.7838],[30.187,40.7776],[30.1767,40.7749],[30.1719,40.77],[30.1588,40.7751],[30.1571,40.7833],[30.1527,40.7873],[30.1415,40.7741],[30.1352,40.7802],[30.1314,40.7796],[30.1246,40.7751],[30.1185,40.7653],[30.1041,40.7609],[30.099,40.7562],[30.0913,40.7576],[30.0885,40.7642],[30.0854,40.766],[30.0719,40.769],[30.0691,40.7731],[30.0594,40.7769],[30.0552,40.7766],[30.0544,40.7724],[30.0456,40.7728],[30.0436,40.7689],[30.0253,40.7653],[30.0035,40.7667],[30.0021,40.7636],[29.998,40.763],[29.9965,40.7581],[29.9878,40.7574]]]}},{"type":"Feature","properties":{"name":"Körfez","osm_id":"relation/1211492"},"geometry":{"type":"Polygon","coordinates":[[[29.5958,40.794],[29.5969,40.7766],[29.618,40.7837],[29.6374,40.7752],[29.6466,40.7774],[29.6846,40.7784],[29.7124,40.7746],[29.7095,40.772],[29.714,40.7748],[29.7152,40.7716],[29.7243,40.7707],[29.7247,40.7687],[29.7246,40.7705],[29.7327,40.772],[29.7482,40.7644],[29.742,40.762],[29.7451,40.7586],[29.752,40.7607],[29.7549,40.7563],[29.7469,40.7536],[29.7465,40.7532],[29.7569,40.7565],[29.7595,40.7505],[29.7555,40.75],[29.7599,40.75],[29.7619,40.7474],[29.758,40.7464],[29.7626,40.7475],[29.7693,40.7429],[29.766,40.7427],[29.7833,40.7407],[29.7891,40.7457],[29.7946,40.7436],[29.7981,40.7488],[29.7994,40.7607],[29.8052,40.7679],[29.8059,40.7755],[29.8046,40.7789],[29.7954,40.7772],[29.7946,40.7815],[29.8032,40.784],[29.805,40.7873],[29.8049,40.7962],[29.8021,40.7989],[29.809,40.8067],[29.8072,40.8142],[29.816,40.8155],[29.8194,40.8238],[29.825,40.8244],[29.8282,40.8325],[29.8339,40.8374],[29.8364,40.8472],[29.8325,40.8504],[29.8335,40.8521],[29.8424,40.8559],[29.8399,40.8605],[29.8492,40.8593],[29.8431,40.8679],[29.846,40.8778],[29.8507,40.8812],[29.8468,40.8894],[29.8511,40.8935],[29.8351,40.9066],[29.8137,40.9114],[29.8146,40.9138],[29.809,40.9207],[29.8096,40.9296],[29.8032,40.9445],[29.803,40.9513],[29.7975,40.9535],[29.7972,40.9579],[29.7941,40.96],[29.796,40.9624],[29.79,40.969],[29.7955,40.9823],[29.7928,40.9868],[29.7944,40.9938],[29.7983,40.9955],[29.7999,40.9998],[29.7984,41.0037],[29.7946,41.0049],[29.7966,41.012],[29.7932,41.0151],[29.7934,41.0201],[29.7857,41.0215],[29.7784,41.0274],[29.7712,41.0252],[29.7564,41.0266],[29.7464,41.0343],[29.7426,41.0342],[29.7455,41.0318],[29.7424,41.0276],[29.7458,41.0232],[29.7437,41.0214],[29.7516,41.0133],[29.7527,41.0071],[29.749,41.0064],[29.7512,41.0028],[29.7474,40.9938],[29.7371,40.9881],[29.7397,40.9812],[29.7375,40.9786],[29.74,40.9772],[29.7365,40.9744],[29.7367,40.968],[29.7335,40.9635],[29.7346,40.9523],[29.7295,40.9503],[29.7383,40.9466],[29.7395,40.9444],[29.7354,40.9402],[29.7417,40.9378],[29.7342,40.9334],[29.7294,40.9226],[29.708,40.9099],[29.7029,40.9117],[29.6906,40.8891],[29.6826,40.8821],[29.6784,40.8813],[29.6751,40.8759],[29.6802,40.8714],[29.6788,40.8641],[29.6818,40.8632],[29.6764,40.8566],[29.6698,40.8414],[29.65,40.8338],[29.6401,40.8318],[29.633,40.8331],[29.6257,40.8298],[29.6195,40.8221],[29.6134,40.8191],[29.6084,40.8024],[29.6062,40.8025],[29.5999,40.7948],[29.5958,40.794]]]}}]}</script>
+<script id="data-sites" type="application/json">[{"id":"ballikayalar","cat":"kanyon","name":"Ballıkayalar Tabiat Parkı","district":"Gebze · Tavşanlı","desc":"Kireçtaşının erimesiyle oluşmuş karstik bir kanyon. Dere, çağlayanlar ve sarp kaya duvarları zengin bir bitki ve hayvan yaşamını barındırır.","facts":["Yaklaşık 1.600 hektarlık korunan alan","416 bitki türü, bunların 15'i endemik","Yalnızca orkidenin 20 farklı türü görülebiliyor","Kuş gözlemcilerinin nadir türleri izlediği bir alan"],"lat":40.85423,"lon":29.51874,"verified":true,"source":"Nominatim: Ballıkayalar Tabiat Parkı, Gebze, Kocaeli (leisure=nature_reserve)"},{"id":"gazilerdagi","cat":"orman","name":"Gazilerdağı Tabiat Parkı","district":"Gebze · Gaziler","desc":"Gebze'nin güneybatısında, yoğun yerleşim ve sanayinin ortasında kalan küçük bir orman alanı. Kentteki canlılar için yeşil bir sığınak.","facts":["2013'te tabiat parkı ilan edildi","Yaklaşık 104 hektar","İstanbul'a yaklaşık 45 km"],"lat":40.78,"lon":29.41,"verified":false,"source":"Tahmini konum (Nominatim'de bulunamadı)"},{"id":"sarisu","cat":"kus","name":"Sarısu Deresi Ağzı","district":"Kandıra · Karadeniz kıyısı","desc":"Sarısu Deresi'nin Karadeniz'e kavuştuğu sulak alan. Göç yolundaki kuşlar burada dinlenir ve beslenir.","facts":["165 kuş türüne ev sahipliği yapıyor","En iyi gözlem dönemi: ilkbahar ve sonbahar göçü","Haziranda bile yaklaşık 25 tür gözlenebiliyor"],"lat":41.13909,"lon":30.14902,"verified":true,"source":"Nominatim: Sarısu (plaj), Doğancılı Mah., Kandıra, Kocaeli; Sarısu Çayı ağzı"},{"id":"kefken","cat":"kiyi","name":"Kefken Adası","district":"Kandıra · Cebeci açıkları","desc":"Kıyıya kısa bir tekne yolculuğu uzaklıktaki küçük ada. Çevresindeki kayalık kıyılar, Karadeniz kıyı yaşamını yakından görmek için iyi bir nokta.","facts":["Karadeniz'de insanların yaşadığı tek ada","Adayla birlikte yaklaşık 65 km'lik Kandıra kıyısı jeolojik miras olarak inceleniyor","Yakınında Pembe Kayalar bulunuyor"],"lat":41.21457,"lon":30.2594,"verified":true,"source":"Nominatim: Kefken Adası, Cebeci Mah., Kandıra, Kocaeli (place=island)"},{"id":"uzunkum","cat":"kiyi","name":"Uzunkum Tabiat Parkı","district":"Kandıra · Karadeniz kıyısı","desc":"Karadeniz kıyısında korunan kumsal ve kumul alanı. Kumullar kıyıyı dalgalara ve aşınmaya karşı doğal bir set gibi korur.","facts":["Yaklaşık 80 hektarlık kıyı alanı","Kocaeli'deki 8 tabiat parkından biri","Kefken Adası'nın hemen yakınında"],"lat":41.2026,"lon":30.27911,"verified":true,"source":"Nominatim: Uzunkum Tabiat Parkı, Çamkonak Mah., Kandıra, Kocaeli"},{"id":"korfez","cat":"kiyi","name":"İzmit Körfezi","district":"Marmara Denizi'nin en doğu ucu","desc":"Uzun yıllar kirlilikle anılan körfezde, Mayıs 2023'te başlayan dip çamuru temizliğinin ardından deniz yaşamı yeniden canlanıyor.","facts":["Yunus sürüleri yeniden gruplar halinde görülüyor","Dalışlarda denizatı, ıstakoz ve deniz kestanesi kaydedildi","Kırlangıç balıkları ve kalamarlar temizlenen alanlara döndü"],"lat":40.732,"lon":29.78,"verified":true,"source":"Elle yerleştirildi; körfez suyu içinde olduğu OSM ilçe sınırlarıyla doğrulandı (Nominatim: İzmit Körfezi, natural=bay)"},{"id":"beskayalar","cat":"orman","name":"Beşkayalar Tabiat Parkı","district":"Başiskele","desc":"İzmit'in yaklaşık 26 km güneyinde, çam ormanlarıyla kaplı geniş bir doğa alanı.","facts":["Yaklaşık 1.100 hektar","1998'de tabiat parkı ilan edildi","Orman içi yürüyüş ve dinlenme alanları"],"lat":40.60396,"lon":29.90437,"verified":true,"source":"Nominatim: Beşkayalar Tabiat Parkı, Başiskele, Kocaeli (leisure=nature_reserve)"},{"id":"eriklitepe","cat":"orman","name":"Eriklitepe Tabiat Parkı","district":"Gölcük · Bursa sınırı","desc":"Bursa sınırındaki yüksek sırtlarda, ormanla çevrili bir yayla parkı.","facts":["2011'de tabiat parkı ilan edildi","Yaklaşık 63 hektar","Bungalov tipi kır evleriyle konaklama"],"lat":40.6,"lon":29.8,"verified":false,"source":"Tahmini konum (Nominatim'de bulunamadı)"},{"id":"kuzuyayla","cat":"orman","name":"Kuzuyayla Tabiat Parkı","district":"Kartepe","desc":"1.390 metre yükseklikte yayla çayırları ve orman örtüsü. Sanayileşmiş kıyı düzlüklerinin hemen güneyinde serin bir dağ ekosistemi.","facts":["2011'de ilan edildi, yaklaşık 110 hektar","İzmit merkeze 34 km","Yazın kamp ve piknik için serin bir yayla"],"lat":40.64773,"lon":30.13047,"verified":true,"source":"Nominatim: Kuzuyayla Tabiat Parkı, Maşukiye Mah., Kartepe, Kocaeli"},{"id":"ormanya","cat":"orman","name":"Ormanya","district":"Kartepe · Uzuntarla yolu","desc":"Kartepe eteklerinde, Türkiye'nin en büyük doğal yaşam alanlarından biri. Orman içinde yaban hayatını tanımak için kolay ulaşılan bir nokta.","facts":["Doğa yürüyüşü ve kamp alanları","İzmit merkezden 200 numaralı otobüsle ulaşım","Her yıl yüz binlerce ziyaretçi"],"lat":40.74376,"lon":30.17298,"verified":true,"source":"Nominatim: Ormanya Tabiat Parkı, Uzuntarla Mah., Kartepe, Kocaeli (leisure=nature_reserve)"}]</script>
+<script id="data-species" type="application/json">[{"id":"keltepe-cigdemi","tr_name":"Keltepe çiğdemi","sci_name":"Crocus keltepensis","sci_author":"Yüzb.","group":"bitki","taxon":"Iridaceae (Süsengiller)","endemism":"yerel","endemism_text":"Yalnızca Kocaeli'de, Samanlı Dağları'nın en yüksek kesiminde (Kartepe zirvesi, eski adıyla Keltepe) dar bir alandan bilinir. 2019'da bilime tanıtıldı.","iucn":null,"iucn_source":null,"habitat":"Kartepe zirvesi çevresindeki yüksek dağ çayırları ve açıklıklar","season":"İlkbahar başı, kar erimesiyle (Nisan sonunda çiçekli gözlenmiş)","desc":"Samanlı Dağları'nın zirve kesimine özgü, 2019'da İstanbul Üniversitesi'nden Sırrı Yüzbaşıoğlu tarafından tanımlanan bir çiğdem türü. Adını Kartepe'nin eski adı Keltepe'den alır. Akrabası Crocus pulchricolor'dan çiçek rengi, yumru zarı, yaprak ve tohum özellikleriyle ayrılır.","threats":"Çok dar yayılış; zirve çevresindeki turizm ve kayak tesisleri baskısı ile yumru toplama olası tehditlerdir","areas":[{"name":"Kuzuyayla Tabiat Parkı ve Kartepe zirvesi (Samanlı Dağları)","district":"Kartepe","lat":40.64516,"lon":30.11589,"radius_m":4000,"verified":true}],"sources":[{"title":"Yüzbaşıoğlu 2019, Phytotaxa 418(2): Crocus keltepensis","url":"https://phytotaxa.mapress.com/pt/article/view/36076"},{"title":"Habertürk 2026: Kartepe'de yetişiyor (Kuzuyayla Tabiat Parkı)","url":"https://www.haberturk.com/kartepe-de-yetisiyor-goruntulemek-icin-geldiler-3879613"},{"title":"Türkiye Gazetesi: Keltepe çiğdemi yalnızca Kartepe Kuzuyayla'da","url":"https://www.turkiyegazetesi.com.tr/yasam/sakin-yemeyin-kendi-kendine-yetisiyor-yok-olma-tehlikesi-altinda-1112076"}]},{"id":"umraniye-cigdemi","tr_name":"Ümraniye çiğdemi","sci_name":"Crocus pestalozzae subsp. pestalozzae","sci_author":"Boiss.","group":"bitki","taxon":"Iridaceae (Süsengiller)","endemism":"bolgesel","endemism_text":"Dar bölgesel yayılışlı: yalnızca Kırklareli, İstanbul ve Kocaeli illerinden bilinir. En büyük popülasyonlar İstanbul'un Anadolu yakasındadır.","iucn":"VU","iucn_source":"Türkiye Bitkileri Kırmızı Kitabı (Ekim vd. 2000)","habitat":"Alçak tepelerde kısa çimenlik, açık ve nemli çayırlar, fundalıklar","season":"Ocak–Mart","desc":"Kışın sonunda açan, çoğunlukla beyaz, bazen mor-mavi uçlu çiçekleri olan küçük bir çiğdem. Boğaz çevresinin ve Kocaeli'nin alçak tepelerine özgüdür. Hızlı kentleşme nedeniyle İstanbul'daki eski yayılış alanlarının bir bölümünü yitirmiştir.","threats":"Kentleşme ve yapılaşma ile yaşam alanı kaybı","areas":[{"name":"Gebze çevresi","district":"Gebze","lat":40.80067,"lon":29.43177,"radius_m":10000,"verified":true},{"name":"İzmit çevresi","district":"İzmit","lat":40.77211,"lon":29.95056,"radius_m":10000,"verified":true}],"sources":[{"title":"Yüzbaşıoğlu & Özhatay 2014, Phytotaxa 174(5) (Kırklareli, İstanbul, Kocaeli)","url":"https://www.mapress.com/phytotaxa/content/2014/f/p00174p284f.pdf"},{"title":"Wikipedia: Crocus pestalozzae (İzmit ve Gebze kayıtları)","url":"https://en.wikipedia.org/wiki/Crocus_pestalozzae"},{"title":"Türkiye Bitkileri: Crocus pestalozzae","url":"https://www.turkiyebitkileri.com/en/photo-gallery/view-album/3679.html"}]},{"id":"yitiktulusah","tr_name":"Yitiktülüşah","sci_name":"Rhaponticoides pythiae","sci_author":"(Azn. & Bornm.) M.V.Agab. & Greuter","group":"bitki","taxon":"Asteraceae (Papatyagiller)","endemism":"bolgesel","endemism_text":"Güney Marmara'ya özgü; yalnızca iki yöreden bilinir: Yalova Termal çevresi (tip yeri) ve Kocaeli Karamürsel Yalakdere'deki Safiye köyü. Son araştırmalarda bulunabilen tek popülasyon Kocaeli'dekidir.","iucn":"CR","iucn_source":"Önerilen kategori, Sağıroğlu vd. 2019 (IUCN ölçütleri B2ab(i,ii,iii))","habitat":"Kayalık yerler, meşe açıklıkları ve yol kenarı yamaçlar, 250–420 m","season":"Haziran–Temmuz","desc":"Sarı, iri çiçek başlı, uzun süre toplanamadığı için 'yitik' adını alan çok nadir bir bitki. Kocaeli'de Yalakdere yakınlarında tek bir yörede 100'den az bireyle yaşadığı bildirilmiştir.","threats":"Tek yöreye sıkışmış küçük popülasyon; yaşam alanı kaybı ve yapılaşma","areas":[{"name":"Safiye köyü çevresi, Yalakdere","district":"Karamürsel","lat":40.62864,"lon":29.6024,"radius_m":5000,"verified":true}],"sources":[{"title":"Sağıroğlu vd. 2019, Bağbahçe Bilim Dergisi 6(2): Rhaponticoides pythiae","url":"https://dergipark.org.tr/en/download/article-file/797633"},{"title":"Yılancı & Sağıroğlu 2013, Yalakdere florası (SAÜ Fen Bil. Derg.)","url":"https://dergipark.org.tr/en/download/article-file/192645"}]},{"id":"centaurea-yaltirikii-dumanii","tr_name":null,"sci_name":"Centaurea yaltirikii subsp. dumanii","sci_author":"N.Aksoy & Efe","group":"bitki","taxon":"Asteraceae (Papatyagiller)","endemism":"yerel","endemism_text":"2010'da Marmara Bölgesi'nden tanımlanan alttür; kaynaklarda yalnızca Yuvacık Barajı havzasındaki (Kocaeli) tek bir istasyondan bildirilmiştir.","iucn":"CR","iucn_source":"Efe vd. 2013, Yuvacık Barajı Havzası florası","habitat":"Kayalık yamaçlar, yaklaşık 400 m","season":null,"desc":"Bir peygamberçiçeği alttürü; Yuvacık Barajı havzasında yapılan flora çalışmaları sırasında keşfedilip bilime tanıtılmıştır. Ana alttürden yaprak tüyleri, gözenek tipi, papus ve meyve yüzeyi özellikleriyle ayrılır.","threats":"Tek ve küçük yayılış alanı","areas":[{"name":"Serindere çevresi, Yuvacık Barajı havzası","district":"Başiskele","lat":40.63891,"lon":30.00571,"radius_m":5000,"verified":true}],"sources":[{"title":"Efe vd. 2013, Yuvacık Barajı Havzası'nın (Kocaeli-Sakarya) Florası, Ormancılık Dergisi 9(2)","url":"https://dergipark.org.tr/en/download/article-file/272028"},{"title":"Aksoy vd. 2010, Centaurea yaltirikii subsp. dumanii subsp. nov.","url":"https://acikerisim.duzce.edu.tr/items/f00b5317-0ae4-45ef-830c-4f94fe28ecf1"}]},{"id":"bupleurum-pendikum","tr_name":null,"sci_name":"Bupleurum pendikum","sci_author":"Snogerup","group":"bitki","taxon":"Apiaceae (Maydanozgiller)","endemism":"turkiye","endemism_text":"Türkiye endemiği; çok az yöreden bilinir: İstanbul Pendik (tip yeri, 1906), Kütahya ve Kocaeli'de Yuvacık Barajı havzası. Uzun süre bulunamadıktan sonra Kocaeli'de yeniden bulunmuştur.","iucn":"EN","iucn_source":"Efe vd. 2013, Yuvacık Barajı Havzası florası","habitat":"Step alanlar, yaklaşık 1.090 m","season":null,"desc":"Adını tip yeri Pendik'ten alan, yerel endemik bir tavşankulağı türü. Kocaeli'deki popülasyon Marmara Bölgesi için ikinci yeni yöre olarak bildirilmiştir.","threats":"Çok az yörede, küçük popülasyonlar","areas":[{"name":"Çilekli köyü çevresi, Yuvacık Barajı havzası","district":"Başiskele","lat":40.595,"lon":30.04,"radius_m":4000,"verified":false}],"sources":[{"title":"Efe vd. 2013, Yuvacık Barajı Havzası florası (Çilekli köyü, 1089 m)","url":"https://dergipark.org.tr/en/download/article-file/272028"},{"title":"Aksoy vd. 2011, Bupleurum pendikum üzerine taksonomik ve korolojik notlar","url":"https://acikerisim.duzce.edu.tr/items/98c38631-4052-4ed2-adc1-db3b0d5818fb"},{"title":"Hamzaoğlu 2023, Anatolian Journal of Botany 7(1) (örnek listesi)","url":"https://dergipark.org.tr/en/download/article-file/2946193"}]},{"id":"galanthus-plicatus-byzantinus","tr_name":null,"sci_name":"Galanthus plicatus subsp. byzantinus","sci_author":"(Baker) D.A.Webb","group":"bitki","taxon":"Amaryllidaceae (Nergisgiller)","endemism":"bolgesel","endemism_text":"Kuzeybatı Türkiye'nin Anadolu yakasına özgü kardelen alttürü: İstanbul, Kocaeli, Sakarya (olasılıkla Bursa). Trakya'da kaydı yoktur.","iucn":"VU","iucn_source":"Efe vd. 2013, Yuvacık Barajı Havzası florası","habitat":"Orman içi ve kenarları, yayla yol kenarları, yaklaşık 720 m","season":"Ocak–Nisan","desc":"Kıvrık yapraklı kardelenin, iç taç yapraklarında iki yeşil leke taşımasıyla ayrılan alttürü. Yayılışı türün geneline göre çok daha dardır ve Boğaz'ın Anadolu yakasından Sakarya'ya uzanır.","threats":"Soğan toplama ve yaşam alanı kaybı","areas":[{"name":"İnönü Yaylası, Yuvacık Barajı havzası","district":"Başiskele","lat":40.57457,"lon":30.01201,"radius_m":4000,"verified":true}],"sources":[{"title":"Efe vd. 2013, Yuvacık Barajı Havzası florası (İnönü Yaylası, 720 m)","url":"https://dergipark.org.tr/en/download/article-file/272028"},{"title":"CITES & Bulbs: Galanthus plicatus subsp. byzantinus (yayılış)","url":"https://citesbulbs.myspecies.info/taxonomy/term/145/descriptions"},{"title":"POWO: Galanthus plicatus subsp. byzantinus","url":"https://powo.science.kew.org/taxon/874160-1"}]},{"id":"kilyos-dugmesi","tr_name":"Kilyos düğmesi","sci_name":"Centaurea kilaea","sci_author":"Boiss.","group":"bitki","taxon":"Asteraceae (Papatyagiller)","endemism":"bolgesel","endemism_text":"Dar bölgesel yayılışlı: yalnızca Batı Karadeniz kıyı kumullarında bulunur — Kırklareli (İğneada, Kasatura), İstanbul (Kilyos, Terkos, Şile), Sakarya (Karasu) ve Bolu kıyıları. Kocaeli biyoçeşitlilik envanterinde de kayıtlıdır.","iucn":"EN","iucn_source":"Türkiye Bitkileri Kırmızı Kitabı (Ekim vd. 2000)","habitat":"Karadeniz kıyısındaki kum tepeleri (kumullar)","season":"Yaz (Temmuz'da çiçekli ve meyveli)","desc":"Kıyı kumullarına uyum sağlamış, adını İstanbul Kilyos'tan alan bir peygamberçiçeği. Kocaeli Üniversitesi'nin doku kültürü projesinde üretilen bireyler Kandıra kıyı kumullarına dikilmiştir.","threats":"Kumul tahribi, kıyı turizmi ve yapılaşma, kum alımı","areas":[{"name":"Kandıra Karadeniz kıyı kumulları","district":"Kandıra","lat":41.162,"lon":30.21,"radius_m":7000,"verified":true}],"sources":[{"title":"Ergül 2025, Biyolojik Çeşitlilik, Sürdürülebilirlik ve Kocaeli Örneği (Şura Akademi)","url":"https://dergipark.org.tr/en/download/article-file/4502663"},{"title":"DHA 2025: Kocaeli Üniversitesi endemik bitkileri üretip Kandıra kumullarına dikiyor","url":"https://www.dha.com.tr/foto-galeri/nesli-tukenmekte-olan-bitkiler-laboratuvarda-yasatiliyor-2624993"},{"title":"Eskin vd. 2013, Sains Malaysiana 42(10): C. kilaea yayılışı","url":"https://core.ac.uk/download/324141616.pdf"},{"title":"Kartal 2025, Acta Botanica Croatica 84(1)","url":"https://hrcak.srce.hr/file/459263"}]},{"id":"kosswig-semenderi","tr_name":null,"sci_name":"Lissotriton kosswigi","sci_author":"(Freytag, 1955)","group":"hayvan","taxon":"Amfibi – Salamandridae (Semenderler)","endemism":"bolgesel","endemism_text":"Dar bölgesel yayılışlı: yalnızca İstanbul Boğazı'nın doğusunda, Kuzeybatı Anadolu'da bulunur. Dünyadaki en dar yayılışlı Lissotriton taksonudur.","iucn":"VU","iucn_source":"IUCN Kırmızı Liste (global)","habitat":"Durgun ya da yavaş akan tatlı sular ve çevresindeki nemli alanlar","season":null,"desc":"Küçük bir pürtüklü semender türü; erkekleri üreme döneminde alçak bir sırt ibiği ve kuyruk ucunda uzun bir iplik geliştirir. Kocaeli Büyükşehir Belediyesi'nin Ormanya doğal yaşam alanındaki arazi çalışmalarında kaydedilmiştir.","threats":"Yaşam alanının nitelik ve büyüklüğünün azalması, parçalanmış popülasyonlar, kentleşme","areas":[{"name":"Ormanya doğal yaşam alanı","district":"Kartepe","lat":40.74376,"lon":30.17298,"radius_m":3000,"verified":true}],"sources":[{"title":"Gazete Birlik 2026: Ormanya'da üç endemik semender kaydı","url":"https://www.gazetebirlik.com/yasam/doganin-gizli-sakinleri-gun-yuzune-cikti-ormanyada-bilim-dunyasini-heyecanlandiran-endemik-kesif/999253"},{"title":"Wielstra vd. 2015, ZooKeys: Türkiye'de Lissotriton yayılışı ve taksonomisi","url":"https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4361781/"},{"title":"Wikipedia: Lissotriton kosswigi (IUCN VU)","url":"https://en.wikipedia.org/wiki/Lissotriton_kosswigi"}]},{"id":"bythinella-wilkei","tr_name":null,"sci_name":"Bythinella wilkei","sci_author":"Yıldırım, Kebapçı & Bahadır Koca, 2015","group":"hayvan","taxon":"Yumuşakça – Bythinellidae (kaynak salyangozu)","endemism":"yerel","endemism_text":"Yalnızca tip yerinden, Kocaeli Maşukiye'de Kartepe yolu üzerindeki bir kaynaktan bilinir; Türkiye'deki en kuzeyli iki Bythinella türünden biridir.","iucn":null,"iucn_source":null,"habitat":"Seyrek bitkili, çakıl tabanlı küçük bir kaynağın çıkış suyu","season":null,"desc":"Kabuk yüksekliği yaklaşık 3 mm olan minik bir tatlı su salyangozu. 2015'te tanımlanmış, adını malakolog Thomas Wilke'den alır. Yakın akrabası İstanbul türüne göre daha yüksek rakımlarda yaşar.","threats":"Tek kaynağa bağlılık; kaynak suyunun kaptajı, kirlenmesi ya da kuruması","areas":[{"name":"Maşukiye, Kartepe yolu üzerindeki kaynak","district":"Kartepe","lat":40.70193,"lon":30.1398,"radius_m":3000,"verified":true}],"sources":[{"title":"Yıldırım vd. 2015, ZooKeys 481: New Bythinella species from western Turkey","url":"https://pmc.ncbi.nlm.nih.gov/articles/PMC4319097/"},{"title":"DOI: 10.3897/zookeys.481.8225","url":"https://doi.org/10.3897/zookeys.481.8225"}]},{"id":"karadeniz-muturu","tr_name":"Karadeniz muturu","sci_name":"Phocoena phocoena relicta","sci_author":"Abel, 1905","group":"hayvan","taxon":"Mutur (Phocoenidae) · deniz memelisi","endemism":"karadeniz","endemism_text":"Mutur türünün yalnızca Karadeniz'de ve ona bağlı Türk Boğazlar Sistemi'nde (İstanbul Boğazı, Marmara) yaşayan, diğer popülasyonlardan genetik olarak ayrı alttürü.","iucn":"EN","iucn_source":"IUCN (Karadeniz alttürü)","habitat":"Kıyıya yakın sığ ve orta derinlikteki deniz suları","season":null,"desc":"Karadeniz'in en küçük yunusgilidir; küt burunlu, sırt yüzgeci küçük ve üçgen biçimlidir. Kocaeli'nin Karadeniz kıyıları bu alttürün yayılış alanının içinde kalır; ancak kaynaklarda Kandıra açıklarına ait, yer adıyla verilmiş bilimsel bir gözlem kaydına rastlanmadı. Marmara'daki popülasyonların durumu ayrıca araştırılmaktadır.","threats":"Balık ağlarına kazara takılma, kirlilik, su altı gürültüsü, besin kaynaklarının azalması","areas":[{"name":"Kandıra açıkları (Karadeniz)","district":"Kandıra","lat":41.21,"lon":30.15,"radius_m":12000,"verified":true}],"sources":[{"title":"IUCN 2021: Karadeniz'e özgü üç yunus/mutur alttürü için Önemli Deniz Memelisi Alanları","url":"https://www.iucn.org/news/marine-and-polar/202110/preferred-places-three-threatened-dolphin-and-porpoise-species-only-found-black-sea-named-important-marine-mammal-areas"},{"title":"IMMA bilgi notu: Turkish Straits System and Prebosphoric (alttürler ve IUCN kategorileri)","url":"https://www.marinemammalhabitat.org/wp-content/uploads/imma-factsheets/BlackSeaTurkishStraitsCaspianSea/Turkish-Straits-System-Prebosphoric-BlackSeaTurkishStraitsCaspianSea.pdf"},{"title":"Tonay 2016, Batı Karadeniz kıyısında karaya vuran setaseler (Ege J. Fish. Aquat. Sci.)","url":"https://doi.org/10.12714/egejfas.2016.33.4.0652"},{"title":"OBIS-SEAMAP: Phocoena phocoena relicta (Abel, 1905)","url":"https://seamap.env.duke.edu/species/771140/html"}]},{"id":"karadeniz-afalinasi","tr_name":"Karadeniz afalinası","sci_name":"Tursiops truncatus ponticus","sci_author":"Barabash-Nikiforov, 1940","group":"hayvan","taxon":"Yunus (Delphinidae) · deniz memelisi","endemism":"karadeniz","endemism_text":"Afalina türünün yalnızca Karadeniz'de ve ona bağlı Türk Boğazlar Sistemi'nde yaşayan, Akdeniz popülasyonlarından genetik olarak ayrı alttürü.","iucn":"EN","iucn_source":"IUCN (Karadeniz alttürü)","habitat":"Kıyı suları; dip ve kıyı balıklarıyla beslenir","season":null,"desc":"Karadeniz'in en iri yunusu olan afalinanın bu bölgeye özgü alttürüdür ve yerleşim yerlerine yakın kıyı sularında beslenir. Kocaeli'nin Karadeniz kıyıları alttürün yayılış alanı içindedir; ne var ki kaynaklarda Kandıra açıklarına özgü, yer adı verilmiş bilimsel bir gözlem kaydı bulunamadı. Marmara'daki popülasyonların durumu ayrıca araştırılmaktadır.","threats":"Balık ağlarına kazara takılma, kirlilik ve petrol sızıntıları, su altı gürültüsü (sonar), kıyı habitatlarının bozulması","areas":[{"name":"Kandıra açıkları (Karadeniz)","district":"Kandıra","lat":41.21,"lon":30.15,"radius_m":12000,"verified":true}],"sources":[{"title":"IUCN 2021: Karadeniz'e özgü üç yunus/mutur alttürü için Önemli Deniz Memelisi Alanları","url":"https://www.iucn.org/news/marine-and-polar/202110/preferred-places-three-threatened-dolphin-and-porpoise-species-only-found-black-sea-named-important-marine-mammal-areas"},{"title":"IMMA bilgi notu: Turkish Straits System and Prebosphoric (alttürler ve IUCN kategorileri)","url":"https://www.marinemammalhabitat.org/wp-content/uploads/imma-factsheets/BlackSeaTurkishStraitsCaspianSea/Turkish-Straits-System-Prebosphoric-BlackSeaTurkishStraitsCaspianSea.pdf"},{"title":"Tonay 2016, Batı Karadeniz kıyısında karaya vuran setaseler (Ege J. Fish. Aquat. Sci.)","url":"https://doi.org/10.12714/egejfas.2016.33.4.0652"},{"title":"Wikipedia: Black Sea bottlenose dolphin (Barabash-Nikiforov, 1940; IUCN EN)","url":"https://en.wikipedia.org/wiki/Black_Sea_bottlenose_dolphin"}]}]</script>
+<script id="data-images" type="application/json">{"sites":{"ballikayalar":{"src":"https://upload.wikimedia.org/wikipedia/commons/thumb/2/24/Ball%C4%B1kayalar_Kanyonundan.jpg/960px-Ball%C4%B1kayalar_Kanyonundan.jpg","page":"https://commons.wikimedia.org/wiki/File:Ball%C4%B1kayalar_Kanyonundan.jpg","license_url":"https://creativecommons.org/licenses/by-sa/4.0","width":960,"height":720,"title":"File:Ballıkayalar Kanyonundan.jpg","author":"Bya~trwiki","license":"CC BY-SA 4.0","alt":"Ballıkayalar kanyonunda kayalık dere yatağı ve sarp kalker duvarlar","match":"exact"},"sarisu":{"src":"https://upload.wikimedia.org/wikipedia/commons/thumb/8/87/Sar%C4%B1su_Kayal%C4%B1klar%C4%B1_%2819%29.jpg/960px-Sar%C4%B1su_Kayal%C4%B1klar%C4%B1_%2819%29.jpg","page":"https://commons.wikimedia.org/wiki/File:Sar%C4%B1su_Kayal%C4%B1klar%C4%B1_(19).jpg","license_url":"https://creativecommons.org/licenses/by/2.0","width":960,"height":540,"title":"File:Sarısu Kayalıkları (19).jpg","author":"Şadi Akdoğan","license":"CC BY 2.0","alt":"Sarısu Deresi'nin ormanların arasından kıvrılarak Karadeniz kıyısına ulaştığı yerin havadan görünümü","match":"exact"},"kefken":{"src":"https://upload.wikimedia.org/wikipedia/commons/thumb/d/d3/Kefken_adas%C4%B1_1.jpg/960px-Kefken_adas%C4%B1_1.jpg","page":"https://commons.wikimedia.org/wiki/File:Kefken_adas%C4%B1_1.jpg","license_url":"https://creativecommons.org/licenses/by-sa/4.0","width":960,"height":540,"title":"File:Kefken adası 1.jpg","author":"Kocaeli Kameraman Şadi Akdoğan","license":"CC BY-SA 4.0","alt":"Kefken Adası'nın havadan görünümü: yeşil ada, mendirekler ve turkuaz deniz","match":"exact"},"uzunkum":{"src":"https://upload.wikimedia.org/wikipedia/commons/thumb/7/76/Uzunkum%2C_Kocaeli.jpg/960px-Uzunkum%2C_Kocaeli.jpg","page":"https://commons.wikimedia.org/wiki/File:Uzunkum,_Kocaeli.jpg","license_url":"https://creativecommons.org/licenses/by/2.0","width":960,"height":540,"title":"File:Uzunkum, Kocaeli.jpg","author":"Şadi Akdoğan","license":"CC BY 2.0","alt":"Uzunkum kıyısında kayalık koy, küçük kumsal ve berrak Karadeniz suyu (havadan)","match":"exact"},"beskayalar":{"src":"https://upload.wikimedia.org/wikipedia/commons/thumb/5/56/Be%C5%9Fkayalar_Tabiat_Park%C4%B1_-_Ocak_2020_DSC08558_hamdigumus.jpg/960px-Be%C5%9Fkayalar_Tabiat_Park%C4%B1_-_Ocak_2020_DSC08558_hamdigumus.jpg","page":"https://commons.wikimedia.org/wiki/File:Be%C5%9Fkayalar_Tabiat_Park%C4%B1_-_Ocak_2020_DSC08558_hamdigumus.jpg","license_url":"https://creativecommons.org/licenses/by-sa/4.0","width":960,"height":640,"title":"File:Beşkayalar Tabiat Parkı - Ocak 2020 DSC08558 hamdigumus.jpg","author":"Hamdigumus","license":"CC BY-SA 4.0","alt":"Beşkayalar Tabiat Parkı'nda ormanlık vadi ve kalker kayalıklar, kış","match":"exact"},"kuzuyayla":{"src":"https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/Kuzuyayla_Tabiat_Park%C4%B1_%282%29_02.jpg/960px-Kuzuyayla_Tabiat_Park%C4%B1_%282%29_02.jpg","page":"https://commons.wikimedia.org/wiki/File:Kuzuyayla_Tabiat_Park%C4%B1_(2)_02.jpg","license_url":"https://creativecommons.org/licenses/by-sa/4.0","width":960,"height":640,"title":"File:Kuzuyayla Tabiat Parkı (2) 02.jpg","author":"Kocaeligönüllüsü","license":"CC BY-SA 4.0","alt":"Kuzuyayla Tabiat Parkı'nda karışık orman ve açıklığın havadan görünümü, sonbahar","match":"exact"},"eriklitepe":{"src":"https://upload.wikimedia.org/wikipedia/commons/thumb/5/5c/Karl%C4%B1_Eriklitepe.jpg/960px-Karl%C4%B1_Eriklitepe.jpg","page":"https://commons.wikimedia.org/wiki/File:Karl%C4%B1_Eriklitepe.jpg","license_url":"https://creativecommons.org/licenses/by-sa/4.0","width":960,"height":1280,"title":"File:Karlı Eriklitepe.jpg","author":"Nida Nur Yalçınkaya","license":"CC BY-SA 4.0","alt":"Eriklitepe'de karla kaplı ağaçlar ve mavi gökyüzü","match":"exact"},"ormanya":{"src":"https://upload.wikimedia.org/wikipedia/commons/thumb/7/76/Ormanya.jpg/960px-Ormanya.jpg","page":"https://commons.wikimedia.org/wiki/File:Ormanya.jpg","license_url":"https://creativecommons.org/licenses/by-sa/4.0","width":960,"height":1280,"title":"File:Ormanya.jpg","author":"Damla Ardic","license":"CC BY-SA 4.0","alt":"Ormanya'da iki yanı uzun ağaçlarla çevrili insansız orman yolu","match":"exact","focus":"center 82%"},"korfez":{"src":"https://upload.wikimedia.org/wikipedia/commons/thumb/f/f6/Gulf_of_%C4%B0zmit.jpg/960px-Gulf_of_%C4%B0zmit.jpg","page":"https://commons.wikimedia.org/wiki/File:Gulf_of_%C4%B0zmit.jpg","license_url":"https://creativecommons.org/licenses/by-sa/2.0","width":960,"height":1280,"title":"File:Gulf of İzmit.jpg","author":"Çiğdem Yaşar","license":"CC BY-SA 2.0","alt":"Seka Park kıyısından İzmit Körfezi: kıyı taşları, sakin deniz ve karşı kıyıdaki dağlar","match":"exact"}},"species":{"keltepe-cigdemi":{"src":"https://upload.wikimedia.org/wikipedia/commons/thumb/9/96/Crocus_keltepensis.jpg/960px-Crocus_keltepensis.jpg","page":"https://commons.wikimedia.org/wiki/File:Crocus_keltepensis.jpg","license_url":"https://creativecommons.org/licenses/by-sa/4.0","width":960,"height":856,"title":"File:Crocus keltepensis.jpg","author":"Hüseyin Cahid Doğan","license":"CC BY-SA 4.0","alt":"Keltepe çiğdeminin (Crocus keltepensis) açmış açık mor çiçeği","match":"exact"},"umraniye-cigdemi":{"src":"https://upload.wikimedia.org/wikipedia/commons/thumb/a/af/Crocus_pestalozzae_flower.jpg/960px-Crocus_pestalozzae_flower.jpg","page":"https://commons.wikimedia.org/wiki/File:Crocus_pestalozzae_flower.jpg","license_url":"https://creativecommons.org/licenses/by-sa/4.0","width":960,"height":832,"title":"File:Crocus pestalozzae flower.jpg","author":"Hüseyin Cahid Doğan","license":"CC BY-SA 4.0","alt":"Crocus pestalozzae'nin turuncu boğazlı beyaz çiçeği","match":"species"},"galanthus-plicatus-byzantinus":{"src":"https://upload.wikimedia.org/wikipedia/commons/thumb/9/90/Galanthus_plicatus_subsp._byzantinus.jpg/960px-Galanthus_plicatus_subsp._byzantinus.jpg","page":"https://commons.wikimedia.org/wiki/File:Galanthus_plicatus_subsp._byzantinus.jpg","license_url":"https://creativecommons.org/licenses/by-sa/4.0","width":960,"height":614,"title":"File:Galanthus plicatus subsp. byzantinus.jpg","author":"Hüseyin Cahid Doğan","license":"CC BY-SA 4.0","alt":"Orman zemininde öbek halinde açmış Galanthus plicatus subsp. byzantinus kardelenleri","match":"exact"},"kilyos-dugmesi":{"src":"https://upload.wikimedia.org/wikipedia/commons/thumb/a/a7/Centaurea_kilaea_701993332.jpg/960px-Centaurea_kilaea_701993332.jpg","page":"https://commons.wikimedia.org/wiki/File:Centaurea_kilaea_701993332.jpg","license_url":"https://creativecommons.org/licenses/by/4.0","width":960,"height":1280,"title":"File:Centaurea kilaea 701993332.jpg","author":"Umut Nuri Erdoğan","license":"CC BY 4.0","alt":"Kumlu zeminde Kilyos düğmesinin (Centaurea kilaea) pembe-mor çiçeği","match":"exact"},"kosswig-semenderi":{"src":"https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Lissotriton_kosswigi_male.jpg/960px-Lissotriton_kosswigi_male.jpg","page":"https://commons.wikimedia.org/wiki/File:Lissotriton_kosswigi_male.jpg","license_url":"https://creativecommons.org/licenses/by/4.0","width":960,"height":298,"title":"File:Lissotriton kosswigi male.jpg","author":"Ben Wielstra, Emin Bozkurt, Kurtuluş Olgun","license":"CC BY 4.0","alt":"Tipik bir erkek Kosswig semenderi (Lissotriton kosswigi), yandan görünüm, sırt yüzgeci belirgin","match":"exact"},"karadeniz-muturu":{"src":"https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/Harbor_porpoise_in_Glacier_Bay_%2838a04a5d-1dd8-b71c-0728-33257acd330a%29.jpg/960px-Harbor_porpoise_in_Glacier_Bay_%2838a04a5d-1dd8-b71c-0728-33257acd330a%29.jpg","page":"https://commons.wikimedia.org/wiki/File:Harbor_porpoise_in_Glacier_Bay_(38a04a5d-1dd8-b71c-0728-33257acd330a).jpg","license_url":"https://commons.wikimedia.org/wiki/Template:PD-USGov-NPS","width":960,"height":660,"title":"File:Harbor porpoise in Glacier Bay (38a04a5d-1dd8-b71c-0728-33257acd330a).jpg","author":"National Park Service","license":"Public domain","alt":"Su yüzeyinin hemen altında yüzen canlı bir mutur (Phocoena phocoena)","match":"species"},"karadeniz-afalinasi":{"src":"https://upload.wikimedia.org/wikipedia/commons/thumb/c/c0/Utrish_Dolphinarium_12.JPG/960px-Utrish_Dolphinarium_12.JPG","page":"https://commons.wikimedia.org/wiki/File:Utrish_Dolphinarium_12.JPG","license_url":"https://creativecommons.org/licenses/by-sa/3.0","width":960,"height":720,"title":"File:Utrish Dolphinarium 12.JPG","author":"Nino Verde","license":"CC BY-SA 3.0","alt":"Sudan başını çıkarmış bir Karadeniz afalinası (Tursiops truncatus ponticus)","match":"exact"}}}</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" referrerpolicy="no-referrer"></script>
+<script>
+(function () {
+  'use strict';
+
+  /* ------------------------------------------------------------------
+   * Sabitler
+   * ------------------------------------------------------------------ */
+  var CAT_ORDER = ['orman', 'kiyi', 'kus', 'kanyon'];
+  var CATS = {
+    orman:  { label: 'Orman & Yayla',    color: '#2F6B4F',
+              icon: '<path d="M16 7.5l5 6.2h-2.6l3.8 4.8h-4.9v3h-2.6v-3H9.8l3.8-4.8H11z" fill="#fff"/>' },
+    kiyi:   { label: 'Kıyı & Deniz',     color: '#1F6FA8',
+              icon: '<path d="M8.5 12.6c1.75-1.6 3.25-1.6 5 0s3.25 1.6 5 0 3.25-1.6 5 0M8.5 17.6c1.75-1.6 3.25-1.6 5 0s3.25 1.6 5 0 3.25-1.6 5 0" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/>' },
+    kus:    { label: 'Kuş & Sulak alan', color: '#A3570F',
+              icon: '<path d="M8.2 14.6c2.3-2 5.1-1.8 7.8 1.7 2.7-3.5 5.5-3.7 7.8-1.7" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' },
+    kanyon: { label: 'Kanyon & Kaya',    color: '#7A4E9C',
+              icon: '<path d="M7.5 20.5l5.6-9.4 3.4 5.2 2.3-3.4 5.7 7.6z" fill="#fff" stroke="#fff" stroke-width=".8" stroke-linejoin="round"/>' }
+  };
+  var PIN_PATH = 'M16 40.5S3.5 26.6 3.5 15.2a12.5 12.5 0 1 1 25 0C28.5 26.6 16 40.5 16 40.5z';
+
+  // Endemik türler
+  var END_ORDER = ['yerel', 'bolgesel', 'turkiye', 'karadeniz'];
+  var ENDS = {
+    yerel:    { label: 'Yalnızca Kocaeli', color: '#B3261E' },
+    bolgesel: { label: 'Bölgesel endemik', color: '#7A4E9C' },
+    turkiye:  { label: 'Türkiye endemiği', color: '#1F6FA8' },
+    karadeniz: { label: 'Karadeniz\'e özgü', color: '#0B6E69' }
+  };
+  var GROUP_ORDER = ['bitki', 'hayvan'];
+  var GROUPS = {
+    bitki:  { label: 'Bitkiler',  one: 'Bitki' },
+    hayvan: { label: 'Hayvanlar', one: 'Hayvan' }
+  };
+  var IUCN = {
+    CR: { label: 'Kritik tehlikede', bg: '#A61B1B', fg: '#FFFFFF' },
+    EN: { label: 'Tehlikede',        bg: '#B8501A', fg: '#FFFFFF' },
+    VU: { label: 'Hassas',           bg: '#F2D640', fg: '#17231C' },
+    NT: { label: 'Tehdide yakın',    bg: '#CFE08A', fg: '#17231C' },
+    LC: { label: 'Düşük endişe',     bg: '#9AD48C', fg: '#17231C' },
+    DD: { label: 'Yetersiz veri',    bg: '#DADFDB', fg: '#17231C' }
+  };
+  var SP_SIZE = 26;
+  var SP_POPUP_OFFSET_Y = -12;
+  var SP_DEFAULT_RADIUS = 1500;
+
+  var VIEWS = {
+    alanlar: { title: 'Doğa noktaları', mapLabel: 'Kocaeli doğa noktaları haritası' },
+    turler:  { title: 'Endemik türler', mapLabel: 'Kocaeli endemik türlerinin yaklaşık bölgeleri haritası' }
+  };
+
+  var FALLBACK_BOUNDS = [[40.55, 29.35], [41.25, 30.40]];
+  var LABEL_MIN_ZOOM = 10;
+  var SITE_MIN_ZOOM = 12;
+  var POPUP_OFFSET_Y = -44;
+  var DECLUTTER_PX = 26;     // bu mesafeden yakın işaretler ayrılır
+  var DECLUTTER_STEP = 20;   // çift için ±10px
+
+  var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var narrowMQ = window.matchMedia ? window.matchMedia('(max-width: 900px)') : null;
+
+  /* ------------------------------------------------------------------
+   * Yardımcılar
+   * ------------------------------------------------------------------ */
+  function readJSON(id, fallback) {
+    var el = document.getElementById(id);
+    if (!el) return fallback;
+    var txt = (el.textContent || '').trim();
+    if (!txt || txt.indexOf('/*') === 0) return fallback;
+    try { return JSON.parse(txt); } catch (_) { return fallback; }
+  }
+
+  function h(tag, className, text) {
+    var el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text != null) el.textContent = String(text);
+    return el;
+  }
+
+  function str(v) { return v == null ? '' : String(v).trim(); }
+
+  // Yalnızca kodun kendi sabitlerinden üretilen SVG (veri içermez).
+  function pinSVG(cat, w, ht) {
+    var c = CATS[cat] || CATS.orman;
+    return '<svg viewBox="0 0 32 42" width="' + w + '" height="' + ht + '" aria-hidden="true" focusable="false">' +
+      '<circle class="pin-ring" cx="16" cy="15.2" r="17.5" fill="none" stroke="' + c.color + '" stroke-width="3.5"/>' +
+      '<path d="' + PIN_PATH + '" fill="' + c.color + '" stroke="#fff" stroke-width="2"/>' +
+      c.icon + '</svg>';
+  }
+
+  function spIconPath(group, color) {
+    if (group === 'deniz') {   // Karadeniz'e özgü (deniz canlıları): dalga
+      return '<path d="M7 11.6c1.5-1.4 2.9-1.4 4.4 0s2.9 1.4 4.4 0 2.9-1.4 4.4 0M7 15.8c1.5-1.4 2.9-1.4 4.4 0s2.9 1.4 4.4 0 2.9-1.4 4.4 0" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>';
+    }
+    if (group === 'bitki') {
+      return '<path d="M8 18.3c-.3-6.3 3.7-10.4 10.3-10.5.2 6.5-3.9 10.5-10.3 10.5z" fill="#fff"/>' +
+        '<path d="M8.7 17.6l5.4-5.4" stroke="' + color + '" stroke-width="1.3" stroke-linecap="round"/>';
+    }
+    return '<ellipse cx="13" cy="15.7" rx="3.7" ry="3.1" fill="#fff"/>' +
+      '<circle cx="8.7" cy="11.9" r="1.65" fill="#fff"/><circle cx="11.3" cy="9.3" r="1.65" fill="#fff"/>' +
+      '<circle cx="14.7" cy="9.3" r="1.65" fill="#fff"/><circle cx="17.3" cy="11.9" r="1.65" fill="#fff"/>';
+  }
+  // Simge türü: Karadeniz'e özgü türler dalga, diğerleri bitki (yaprak) / hayvan (pati).
+  function spKind(sp) { return sp.endemism === 'karadeniz' ? 'deniz' : sp.group; }
+  // Tür işareti: endemizm renginde yuvarlak, beyaz yaprak/pati/dalga simgesi.
+  function spSVG(group, color, size, cls) {
+    return '<svg class="' + (cls || '') + '" viewBox="0 0 26 26" width="' + size + '" height="' + size + '" aria-hidden="true" focusable="false">' +
+      '<circle class="pin-ring" cx="13" cy="13" r="15.5" fill="none" stroke="' + color + '" stroke-width="3"/>' +
+      '<circle cx="13" cy="13" r="11.5" fill="' + color + '" stroke="#fff" stroke-width="2"/>' +
+      spIconPath(group, color) + '</svg>';
+  }
+
+  function isFiniteNum(v) { return typeof v === 'number' && isFinite(v); }
+  function isSafeUrl(u) { return /^https?:\/\//i.test(u); }
+  function isHttps(u) { return /^https:\/\//i.test(u); }
+  var FOCUS_RE = /^(?:left|right|center|top|bottom|\d{1,3}%)(?: (?:left|right|center|top|bottom|\d{1,3}%))?$/;
+  function isWikiImg(u) { return /^https:\/\/upload\.wikimedia\.org\//i.test(u); }
+
+  // Bilimsel ad: cins/tür/alttür adları italik; rütbe kısaltmaları (subsp., var. ...) ve yazar düz.
+  var RANK_RE = /^(subsp\.|ssp\.|var\.|subvar\.|f\.|fo\.|forma|cv\.|aff\.|cf\.|sp\.|spp\.|nothosubsp\.|×|x)$/i;
+  function sciNode(name, author) {
+    var wrap = document.createElement('span');
+    wrap.className = 'sci';
+    var run = [];
+    function flush() {
+      if (!run.length) return;
+      wrap.appendChild(h('i', null, run.join(' ')));
+      run = [];
+    }
+    String(name || '').split(/\s+/).filter(Boolean).forEach(function (tok, n) {
+      if (RANK_RE.test(tok)) {
+        flush();
+        var lc = wrap.lastChild, afterSpace = lc && lc.nodeType === 3 && / $/.test(lc.nodeValue || lc.text || '');
+        wrap.appendChild(document.createTextNode((n && !afterSpace ? ' ' : '') + tok + ' '));
+      } else {
+        if (!run.length && wrap.lastChild && wrap.lastChild.nodeType === 1) wrap.appendChild(document.createTextNode(' '));
+        run.push(tok);
+      }
+    });
+    flush();
+    if (author) {
+      wrap.appendChild(document.createTextNode(' '));
+      wrap.appendChild(h('span', 'sci-author', author));
+    }
+    return wrap;
+  }
+
+  /* GeoJSON geometri yardımcıları (koordinatlar [lon, lat]) */
+  function polygonsOf(geom) {
+    if (!geom) return [];
+    if (geom.type === 'Polygon') return [geom.coordinates];
+    if (geom.type === 'MultiPolygon') return geom.coordinates;
+    return [];
+  }
+  function ringArea(r) {
+    var a = 0;
+    for (var i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][0] * r[i][1]) - (r[i][0] * r[j][1]);
+    return a / 2;
+  }
+  function ringCentroid(r) {
+    var a = 0, cx = 0, cy = 0;
+    for (var i = 0, j = r.length - 1; i < r.length; j = i++) {
+      var f = (r[j][0] * r[i][1]) - (r[i][0] * r[j][1]);
+      a += f; cx += (r[j][0] + r[i][0]) * f; cy += (r[j][1] + r[i][1]) * f;
+    }
+    if (Math.abs(a) < 1e-12) return r[0];
+    return [cx / (3 * a), cy / (3 * a)];
+  }
+  function inRing(p, r) {
+    var inside = false;
+    for (var i = 0, j = r.length - 1; i < r.length; j = i++) {
+      var xi = r[i][0], yi = r[i][1], xj = r[j][0], yj = r[j][1];
+      if (((yi > p[1]) !== (yj > p[1])) && (p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi)) inside = !inside;
+    }
+    return inside;
+  }
+  function inPolygon(p, poly) {
+    if (!inRing(p, poly[0])) return false;
+    for (var k = 1; k < poly.length; k++) if (inRing(p, poly[k])) return false;
+    return true;
+  }
+  // İlçe adı için poligonun içinde kalan, merkeze yakın bir nokta.
+  function labelPoint(geom) {
+    var polys = polygonsOf(geom);
+    if (!polys.length) return null;
+    var best = polys[0], bestA = -1;
+    polys.forEach(function (p) {
+      var a = Math.abs(ringArea(p[0] || []));
+      if (a > bestA) { bestA = a; best = p; }
+    });
+    var outer = best[0];
+    if (!outer || outer.length < 3) return null;
+    var c = ringCentroid(outer);
+    if (inPolygon(c, best)) return c;
+    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    outer.forEach(function (pt) {
+      if (pt[0] < minX) minX = pt[0]; if (pt[0] > maxX) maxX = pt[0];
+      if (pt[1] < minY) minY = pt[1]; if (pt[1] > maxY) maxY = pt[1];
+    });
+    var N = 16, cand = null, candD = Infinity;
+    for (var i = 1; i < N; i++) {
+      for (var j = 1; j < N; j++) {
+        var q = [minX + (maxX - minX) * i / N, minY + (maxY - minY) * j / N];
+        if (!inPolygon(q, best)) continue;
+        var d = (q[0] - c[0]) * (q[0] - c[0]) + (q[1] - c[1]) * (q[1] - c[1]);
+        if (d < candD) { candD = d; cand = q; }
+      }
+    }
+    return cand || c;
+  }
+
+  /* ------------------------------------------------------------------
+   * Veri
+   * ------------------------------------------------------------------ */
+  var boundaryGJ = readJSON('data-boundary', null);   // idari sınır (körfezi kapsar) -> maske deliği
+  var landGJ = readJSON('data-land', null);           // yalnızca kara -> kırmızı sınır çizgisi
+  function hasFeatures(gj) { return !!(gj && Array.isArray(gj.features) && gj.features.length); }
+  if (!hasFeatures(landGJ)) landGJ = boundaryGJ;
+  if (!hasFeatures(boundaryGJ)) boundaryGJ = landGJ;
+  var districtsGJ = readJSON('data-districts', null);
+  var rawSites = readJSON('data-sites', []);
+  if (!Array.isArray(rawSites)) rawSites = [];
+  var rawSpecies = readJSON('data-species', []);
+  var rawImages = readJSON('data-images', {}) || {};
+  if (!Array.isArray(rawSpecies)) rawSpecies = [];
+
+  var sites = [];
+  rawSites.forEach(function (s) {
+    if (!s || !CATS[s.cat]) return;
+    var lat = s.lat, lon = s.lon, verified = s.verified === true;
+    if ((!isFiniteNum(lat) || !isFiniteNum(lon)) && Array.isArray(s.approx)) {
+      lat = s.approx[0]; lon = s.approx[1]; verified = false;
+    }
+    if (!isFiniteNum(lat) || !isFiniteNum(lon)) return;
+    sites.push({
+      id: String(s.id),
+      cat: s.cat,
+      name: String(s.name || ''),
+      district: String(s.district || ''),
+      desc: String(s.desc || ''),
+      facts: Array.isArray(s.facts) ? s.facts.map(String) : [],
+      lat: lat, lon: lon,
+      verified: verified
+    });
+  });
+
+  var species = [];
+  rawSpecies.forEach(function (s, i) {
+    if (!s || !ENDS[s.endemism] || !GROUPS[s.group]) return;
+    var areas = [];
+    (Array.isArray(s.areas) ? s.areas : []).forEach(function (a) {
+      if (!a || !isFiniteNum(a.lat) || !isFiniteNum(a.lon)) return;
+      areas.push({
+        name: str(a.name),
+        district: str(a.district),
+        lat: a.lat, lon: a.lon,
+        radius: isFiniteNum(a.radius_m) && a.radius_m > 0 ? a.radius_m : SP_DEFAULT_RADIUS,
+        verified: a.verified === true
+      });
+    });
+    var sources = [];
+    (Array.isArray(s.sources) ? s.sources : []).forEach(function (src) {
+      var url = str(src && src.url);
+      if (!isSafeUrl(url)) return;
+      sources.push({ title: str(src.title) || url, url: url });
+    });
+    species.push({
+      id: str(s.id) || ('sp-' + i),
+      trName: str(s.tr_name),
+      sci: str(s.sci_name),
+      author: str(s.sci_author),
+      group: s.group,
+      taxon: str(s.taxon),
+      endemism: s.endemism,
+      endText: str(s.endemism_text),
+      iucn: IUCN[s.iucn] ? s.iucn : null,
+      iucnSource: str(s.iucn_source),
+      habitat: str(s.habitat),
+      season: str(s.season),
+      desc: str(s.desc),
+      threats: str(s.threats),
+      areas: areas,
+      sources: sources
+    });
+  });
+  function spName(sp) { return sp.trName || sp.sci || sp.id; }
+
+  /* Fotoğraflar (Wikimedia Commons) */
+  function imgFor(section, id) {
+    var sec = rawImages && rawImages[section];
+    var im = sec && Object.prototype.hasOwnProperty.call(sec, id) ? sec[id] : null;
+    if (!im || !isWikiImg(str(im.src))) return null;
+    var w = isFiniteNum(im.width) && im.width > 0 ? im.width : 800;
+    var ht = isFiniteNum(im.height) && im.height > 0 ? im.height : 450;
+    return {
+      src: str(im.src), width: Math.round(w), height: Math.round(ht),
+      page: isHttps(str(im.page)) ? str(im.page) : '',
+      title: str(im.title), author: str(im.author), license: str(im.license),
+      licenseUrl: isHttps(str(im.license_url)) ? str(im.license_url) : '',
+      alt: str(im.alt), match: im.match === 'species' ? 'species' : 'exact',
+      focus: FOCUS_RE.test(str(im.focus)) ? str(im.focus) : ''
+    };
+  }
+  function linkOrText(text, url) {
+    if (!url) return document.createTextNode(text);
+    var a = h('a', null, text);
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    return a;
+  }
+  // Liste öğesi simgesi: fotoğraf varsa 44x44 küçük resim (yüklenemezse renkli simgeye düşer).
+  function addListIcon(btn, im, fallbackSVG) {
+    if (!im) { btn.insertAdjacentHTML('afterbegin', fallbackSVG); return; }
+    var img = document.createElement('img');
+    img.className = 'thumb';
+    img.width = 44; img.height = 44;
+    img.alt = '';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.addEventListener('error', function () {
+      if (img.parentNode) img.parentNode.removeChild(img);
+      btn.insertAdjacentHTML('afterbegin', fallbackSVG);
+    });
+    img.src = im.src;
+    btn.insertBefore(img, btn.firstChild);
+  }
+  species.sort(function (a, b) {
+    var d = END_ORDER.indexOf(a.endemism) - END_ORDER.indexOf(b.endemism);
+    if (d) return d;
+    var an = spName(a), bn = spName(b);
+    return an.localeCompare ? an.localeCompare(bn, 'tr') : (an < bn ? -1 : 1);
+  });
+  var areaTotal = species.reduce(function (n, sp) { return n + sp.areas.length; }, 0);
+
+  /* ------------------------------------------------------------------
+   * Durum
+   * ------------------------------------------------------------------ */
+  var state = {
+    view: 'alanlar',
+    filter: 'all', selected: null,                         // doğa alanları
+    spGroup: 'all', spEnd: null, spSelected: null          // türler ({id, idx})
+  };
+  var entries = {};          // site id -> { site, li, btn, marker, popup, dx, base, offY }
+  var spEntries = {};        // tür id -> { sp, li, btn, areas: [{ idx, area, latlng, circle, marker, popup, dx, base, offY }] }
+  var map = null;
+  var markerLayer = null;
+  var speciesLayer = null;
+  var hooks = {};            // initMap içinde atanır: openSite, openSpecies, applyView, declutter, styleArea
+
+  var statsEl = document.getElementById('stats');
+  var chipsEl = document.getElementById('chips');
+  var listEl = document.getElementById('site-list');
+  var statusEl = document.getElementById('panel-status');
+  var panelTitle = document.getElementById('panel-title');
+  var panelSites = document.getElementById('panel-sites');
+  var panelSpecies = document.getElementById('panel-species');
+  var spChipsGroup = document.getElementById('sp-chips-group');
+  var spChipsEnd = document.getElementById('sp-chips-end');
+  var spChipsWrap = document.getElementById('sp-chips');
+  var spListEl = document.getElementById('species-list');
+  var spEmpty = document.getElementById('species-empty');
+  var tabsEl = document.getElementById('view-tabs');
+  var mapEl = document.getElementById('map');
+  var mapCard = document.getElementById('map-card');
+
+  /* ------------------------------------------------------------------
+   * Başlık rakamları
+   * ------------------------------------------------------------------ */
+  function renderStats() {
+    if (!statsEl) return;
+    var rows;
+    if (state.view === 'turler') {
+      var plants = species.filter(function (sp) { return sp.group === 'bitki'; }).length;
+      rows = [
+        [String(species.length), 'endemik tür'],
+        [String(areaTotal), 'yöre'],
+        [plants + ' / ' + (species.length - plants), 'bitki / hayvan']
+      ];
+    } else {
+      rows = [['8', 'tabiat parkı'], ['%45,8', 'orman örtüsü'], [String(sites.length), 'doğa noktası']];
+    }
+    while (statsEl.firstChild) statsEl.removeChild(statsEl.firstChild);
+    rows.forEach(function (r) {
+      var li = h('li');
+      li.appendChild(h('span', 'stat-num', r[0]));
+      li.appendChild(h('span', 'stat-label', r[1]));
+      statsEl.appendChild(li);
+    });
+  }
+
+  /* ------------------------------------------------------------------
+   * Panel: doğa alanları
+   * ------------------------------------------------------------------ */
+  function countByCat() {
+    var counts = { all: sites.length };
+    CAT_ORDER.forEach(function (c) { counts[c] = 0; });
+    sites.forEach(function (s) { counts[s.cat]++; });
+    return counts;
+  }
+
+  function makeChip(label, count, color, pressed, unit) {
+    var b = h('button', 'chip');
+    b.type = 'button';
+    b.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+    if (color) {
+      var dot = h('span', 'chip-dot');
+      dot.style.setProperty('--c', color);
+      dot.setAttribute('aria-hidden', 'true');
+      b.appendChild(dot);
+    }
+    b.appendChild(h('span', 'chip-label', label));
+    b.appendChild(h('span', 'chip-count', count));
+    b.setAttribute('aria-label', label + ', ' + count + ' ' + unit);
+    return b;
+  }
+
+  function buildChips() {
+    var counts = countByCat();
+    var defs = [{ key: 'all', label: 'Tümü', color: null }].concat(CAT_ORDER.map(function (c) {
+      return { key: c, label: CATS[c].label, color: CATS[c].color };
+    }));
+    defs.forEach(function (d) {
+      var b = makeChip(d.label, counts[d.key], d.color, d.key === state.filter, 'nokta');
+      b.setAttribute('data-cat', d.key);
+      if (d.key !== 'all' && counts[d.key] === 0) b.disabled = true;
+      b.addEventListener('click', function () { setFilter(d.key); });
+      chipsEl.appendChild(b);
+    });
+  }
+
+  function buildList() {
+    if (sites.some(function (s) { return imgFor('sites', s.id); })) listEl.classList.add('has-thumbs');
+    sites.forEach(function (s) {
+      var li = h('li');
+      var btn = h('button', 'site-item');
+      btn.type = 'button';
+      btn.setAttribute('data-id', s.id);
+      addListIcon(btn, imgFor('sites', s.id), pinSVG(s.cat, 22, 29));
+      var txt = h('span', 'site-text');
+      txt.appendChild(h('span', 'site-name', s.name));
+      var meta = h('span', 'site-meta');
+      var cat = h('span', 'cat', CATS[s.cat].label);
+      cat.style.setProperty('--c', CATS[s.cat].color);
+      meta.appendChild(cat);
+      if (s.district) meta.appendChild(document.createTextNode(' · ' + s.district));
+      txt.appendChild(meta);
+      btn.appendChild(txt);
+      btn.addEventListener('click', function () {
+        openSite(s.id);
+        scrollMapIntoViewIfNeeded();
+      });
+      li.appendChild(btn);
+      listEl.appendChild(li);
+      entries[s.id] = { site: s, li: li, btn: btn, marker: null, popup: null, dx: 0, base: -16, offY: POPUP_OFFSET_Y };
+    });
+  }
+
+  function isVisible(s) { return state.filter === 'all' || s.cat === state.filter; }
+
+  function setFilter(key) {
+    if (key !== 'all' && !CATS[key]) key = 'all';
+    state.filter = key;
+    Array.prototype.forEach.call(chipsEl.querySelectorAll('.chip'), function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-cat') === key ? 'true' : 'false');
+    });
+    sites.forEach(function (s) {
+      var e = entries[s.id], vis = isVisible(s);
+      e.li.hidden = !vis;
+      if (e.marker && markerLayer) {
+        if (vis && !markerLayer.hasLayer(e.marker)) markerLayer.addLayer(e.marker);
+        if (!vis && markerLayer.hasLayer(e.marker)) markerLayer.removeLayer(e.marker);
+      }
+    });
+    if (state.selected && entries[state.selected] && !isVisible(entries[state.selected].site)) {
+      if (map) map.closePopup();
+      setSelected(null);
+    }
+    if (hooks.declutter) hooks.declutter();
+    updateStatus();
+  }
+
+  function setSelected(id) {
+    var prev = state.selected && entries[state.selected];
+    if (prev) {
+      prev.btn.removeAttribute('aria-current');
+      if (prev.marker) {
+        var pe = prev.marker.getElement();
+        if (pe) pe.classList.remove('is-selected');
+        prev.marker.setZIndexOffset(0);
+      }
+    }
+    state.selected = id;
+    var cur = id && entries[id];
+    if (cur) {
+      cur.btn.setAttribute('aria-current', 'true');
+      if (cur.marker) {
+        var ce = cur.marker.getElement();
+        if (ce) ce.classList.add('is-selected');
+        cur.marker.setZIndexOffset(1000);
+      }
+      scrollListTo(cur.btn, listEl);
+    }
+  }
+
+  /* ------------------------------------------------------------------
+   * Panel: endemik türler
+   * ------------------------------------------------------------------ */
+  function spVisible(sp) {
+    return (state.spGroup === 'all' || sp.group === state.spGroup) &&
+      (!state.spEnd || sp.endemism === state.spEnd);
+  }
+
+  function buildSpeciesPanel() {
+    if (!species.length) {
+      spChipsWrap.hidden = true;
+      spListEl.hidden = true;
+      spEmpty.hidden = false;
+      return;
+    }
+    var gCounts = { all: species.length }, eCounts = {};
+    GROUP_ORDER.forEach(function (g) { gCounts[g] = 0; });
+    END_ORDER.forEach(function (e) { eCounts[e] = 0; });
+    species.forEach(function (sp) { gCounts[sp.group]++; eCounts[sp.endemism]++; });
+
+    [['all', 'Tümü']].concat(GROUP_ORDER.map(function (g) { return [g, GROUPS[g].label]; })).forEach(function (d) {
+      var b = makeChip(d[1], gCounts[d[0]], null, d[0] === state.spGroup, 'tür');
+      b.setAttribute('data-group', d[0]);
+      if (d[0] !== 'all' && !gCounts[d[0]]) b.disabled = true;
+      b.addEventListener('click', function () { setSpFilter(d[0], state.spEnd); });
+      spChipsGroup.appendChild(b);
+    });
+    END_ORDER.forEach(function (e) {
+      var b = makeChip(ENDS[e].label, eCounts[e], ENDS[e].color, state.spEnd === e, 'tür');
+      b.setAttribute('data-end', e);
+      if (!eCounts[e]) b.disabled = true;
+      // Seçili düzeye yeniden basınca süzgeç kalkar.
+      b.addEventListener('click', function () { setSpFilter(state.spGroup, state.spEnd === e ? null : e); });
+      spChipsEnd.appendChild(b);
+    });
+
+    if (species.some(function (sp) { return imgFor('species', sp.id); })) spListEl.classList.add('has-thumbs');
+    species.forEach(function (sp) {
+      var li = h('li');
+      var btn = h('button', 'site-item');
+      btn.type = 'button';
+      btn.setAttribute('data-id', sp.id);
+      addListIcon(btn, imgFor('species', sp.id), spSVG(spKind(sp), ENDS[sp.endemism].color, 22, 'sp-ico'));
+      var txt = h('span', 'site-text');
+      var nm = h('span', 'site-name');
+      if (sp.trName || !sp.sci) nm.textContent = spName(sp);
+      else nm.appendChild(sciNode(sp.sci, ''));
+      txt.appendChild(nm);
+      if (sp.trName && sp.sci) {
+        var sciEl = h('span', 'site-sci');
+        sciEl.appendChild(sciNode(sp.sci, ''));
+        txt.appendChild(sciEl);
+      }
+      var meta = h('span', 'site-meta');
+      var cat = h('span', 'cat', ENDS[sp.endemism].label);
+      cat.style.setProperty('--c', ENDS[sp.endemism].color);
+      meta.appendChild(cat);
+      meta.appendChild(document.createTextNode(' · ' + GROUPS[sp.group].one + ' · ' +
+        (sp.areas.length ? sp.areas.length + ' yöre' : 'yöre bilgisi yok')));
+      txt.appendChild(meta);
+      btn.appendChild(txt);
+      btn.addEventListener('click', function () {
+        openSpecies(sp.id, 0, { fit: true });
+        scrollMapIntoViewIfNeeded();
+      });
+      li.appendChild(btn);
+      spListEl.appendChild(li);
+      spEntries[sp.id] = { sp: sp, li: li, btn: btn, areas: [] };
+    });
+  }
+
+  function setSpFilter(group, end) {
+    if (group !== 'all' && !GROUPS[group]) group = 'all';
+    if (end && !ENDS[end]) end = null;
+    state.spGroup = group;
+    state.spEnd = end;
+    Array.prototype.forEach.call(spChipsGroup.querySelectorAll('.chip'), function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-group') === group ? 'true' : 'false');
+    });
+    Array.prototype.forEach.call(spChipsEnd.querySelectorAll('.chip'), function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-end') === end ? 'true' : 'false');
+    });
+    species.forEach(function (sp) {
+      var se = spEntries[sp.id], vis = spVisible(sp);
+      se.li.hidden = !vis;
+      if (speciesLayer) {
+        se.areas.forEach(function (it) {
+          [it.circle, it.marker].forEach(function (lyr) {
+            if (vis && !speciesLayer.hasLayer(lyr)) speciesLayer.addLayer(lyr);
+            if (!vis && speciesLayer.hasLayer(lyr)) speciesLayer.removeLayer(lyr);
+          });
+        });
+      }
+    });
+    var sel = state.spSelected;
+    if (sel && spEntries[sel.id] && !spVisible(spEntries[sel.id].sp)) {
+      if (map) map.closePopup();
+      setSpSelected(null);
+    }
+    if (hooks.orderAreas) hooks.orderAreas();
+    if (hooks.declutter) hooks.declutter();
+    updateStatus();
+  }
+
+  function setSpSelected(id, idx) {
+    var prev = state.spSelected && spEntries[state.spSelected.id];
+    if (prev) {
+      prev.btn.removeAttribute('aria-current');
+      if (hooks.styleArea) prev.areas.forEach(function (it) { hooks.styleArea(prev.sp, it, false, false); });
+    }
+    var cur = id && spEntries[id];
+    state.spSelected = cur ? { id: id, idx: idx == null ? null : idx } : null;
+    if (cur) {
+      cur.btn.setAttribute('aria-current', 'true');
+      if (hooks.styleArea) cur.areas.forEach(function (it, j) { hooks.styleArea(cur.sp, it, true, j === idx); });
+      scrollListTo(cur.btn, spListEl);
+    }
+  }
+
+  /* ------------------------------------------------------------------
+   * Ortak panel yardımcıları
+   * ------------------------------------------------------------------ */
+  function updateStatus() {
+    if (!statusEl) return;
+    if (state.view === 'turler') {
+      if (!species.length) { statusEl.textContent = ''; return; }
+      var v = species.filter(spVisible).length;
+      statusEl.textContent = v === species.length
+        ? species.length + ' tür gösteriliyor'
+        : species.length + ' türden ' + v + ' tanesi gösteriliyor';
+      return;
+    }
+    var visible = sites.filter(function (s) { return isVisible(s); }).length;
+    statusEl.textContent = state.filter === 'all'
+      ? sites.length + ' nokta gösteriliyor'
+      : CATS[state.filter].label + ': ' + visible + ' nokta';
+  }
+
+  // Liste kendi içinde kayıyorsa (masaüstü), seçili öğeyi görünür kıl; sayfayı kaydırma.
+  function scrollListTo(btn, list) {
+    if (!list || list.scrollHeight <= list.clientHeight + 1) return;
+    var top = btn.offsetTop - list.offsetTop;
+    var bottom = top + btn.offsetHeight;
+    if (top < list.scrollTop) list.scrollTop = top - 8;
+    else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight + 8;
+  }
+
+  function scrollMapIntoViewIfNeeded() {
+    if (!map || !narrowMQ || !narrowMQ.matches) return;
+    var r = mapCard.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > window.innerHeight) {
+      mapCard.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    }
+  }
+
+  /* ------------------------------------------------------------------
+   * Görünüm sekmeleri (#alanlar / #turler)
+   * ------------------------------------------------------------------ */
+  var tabBtns = tabsEl ? Array.prototype.slice.call(tabsEl.querySelectorAll('[role="tab"]')) : [];
+
+  function readHash() {
+    var v = '';
+    try { v = decodeURIComponent((window.location.hash || '').replace(/^#/, '')); } catch (_) { v = ''; }
+    return VIEWS[v] ? v : null;
+  }
+  function writeHash(v) {
+    var target = '#' + v;
+    if (window.location.hash === target) return;
+    try {
+      if (window.history && window.history.replaceState) { window.history.replaceState(null, '', target); return; }
+    } catch (_) { /* file:// gibi durumlarda hash'e düş */ }
+    window.location.hash = target;
+  }
+
+  function setView(v, opts) {
+    if (!VIEWS[v]) v = 'alanlar';
+    opts = opts || {};
+    state.view = v;
+    tabBtns.forEach(function (b) {
+      var on = b.getAttribute('data-view') === v;
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
+    });
+    panelSites.hidden = v !== 'alanlar';
+    panelSpecies.hidden = v !== 'turler';
+    if (panelTitle) panelTitle.textContent = VIEWS[v].title;
+    renderStats();
+    updateStatus();
+    if (hooks.applyView) hooks.applyView(v, !!opts.fit);
+    if (!opts.noHash) writeHash(v);
+  }
+
+  tabBtns.forEach(function (b, i) {
+    b.addEventListener('click', function () {
+      if (b.getAttribute('data-view') !== state.view) setView(b.getAttribute('data-view'), { fit: true });
+    });
+    b.addEventListener('keydown', function (ev) {
+      var n = null;
+      if (ev.key === 'ArrowRight' || ev.key === 'Right') n = (i + 1) % tabBtns.length;
+      else if (ev.key === 'ArrowLeft' || ev.key === 'Left') n = (i - 1 + tabBtns.length) % tabBtns.length;
+      else if (ev.key === 'Home') n = 0;
+      else if (ev.key === 'End') n = tabBtns.length - 1;
+      if (n === null) return;
+      ev.preventDefault();
+      tabBtns[n].focus();
+      if (tabBtns[n].getAttribute('data-view') !== state.view) setView(tabBtns[n].getAttribute('data-view'), { fit: true });
+    });
+  });
+  window.addEventListener('hashchange', function () {
+    var v = readHash();
+    if (v && v !== state.view) setView(v, { noHash: true, fit: true });
+  });
+
+  var tcA = document.getElementById('tab-count-alanlar');
+  var tcT = document.getElementById('tab-count-turler');
+  if (tcA) tcA.textContent = String(sites.length);
+  if (tcT) tcT.textContent = String(species.length);
+
+  buildChips();
+  buildList();
+  buildSpeciesPanel();
+  setView(readHash() || 'alanlar', { noHash: true });
+
+  /* ------------------------------------------------------------------
+   * Harita
+   * ------------------------------------------------------------------ */
+  function showMapError(title, detail) {
+    while (mapEl.firstChild) mapEl.removeChild(mapEl.firstChild);
+    mapEl.className = 'map';
+    var box = h('div', 'map-error');
+    box.setAttribute('role', 'alert');
+    box.appendChild(h('strong', null, title));
+    box.appendChild(h('p', null, detail));
+    mapEl.appendChild(box);
+  }
+
+  if (typeof window.L === 'undefined' || !window.L.map) {
+    showMapError('Harita yüklenemedi.',
+      'Harita kütüphanesine ulaşılamadı. İnternet bağlantınızı kontrol edip sayfayı yenileyin. Listeleri yine de inceleyebilirsiniz.');
+    return;
+  }
+
+  try {
+    initMap(window.L);
+  } catch (_) {
+    map = null;
+    hooks = {};
+    showMapError('Harita başlatılamadı.', 'Sayfayı yenilemeyi deneyin. Listeleri yine de inceleyebilirsiniz.');
+  }
+
+  function initMap(L) {
+    map = L.map(mapEl, {
+      minZoom: 8,
+      maxZoom: 18,
+      zoomSnap: 0.25,
+      zoomDelta: 1,
+      wheelPxPerZoomLevel: 90,
+      zoomControl: false,
+      scrollWheelZoom: true,
+      doubleClickZoom: true,
+      touchZoom: true,
+      fadeAnimation: !reduceMotion,
+      zoomAnimation: true,
+      markerZoomAnimation: true
+    });
+    map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
+
+    /* --- Katmanlar (pane sırası) --- */
+    [['maskPane', 350], ['districtPane', 380], ['boundaryPane', 390], ['labelPane', 450]].forEach(function (p) {
+      var pane = map.createPane(p[0]);
+      pane.style.zIndex = String(p[1]);
+      pane.style.pointerEvents = 'none';
+    });
+    // Tür bölgeleri tıklanabilir; etiketlerin altında, işaretlerin altında.
+    map.createPane('areaPane').style.zIndex = '420';
+
+    /* --- Altlıklar --- */
+    // "Harita" altlığı: OpenStreetMap (kanonik adres). OSM karo sunucusu Referer ister; file:// sayfaları
+    // Referer göndermez ve karolar "403 Access blocked" görseline döner. Bu yüzden yerel açılışta
+    // (ya da test için ?altlik=esri ile) Esri sokak haritası kullanılır.
+    var osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      referrerPolicy: 'strict-origin-when-cross-origin',
+      attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> katkıcıları'
+    });
+    var esriStreetLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19,
+      attribution: 'Harita © Esri, HERE, Garmin, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> katkıcıları ve GIS kullanıcı topluluğu'
+    });
+    var forceEsri = /(?:^|[?&])altlik=esri(?:&|$)/.test(window.location.search || '');
+    var isLocalPage = window.location.protocol === 'file:' || window.location.origin === 'null';
+    var useEsriStreet = forceEsri || isLocalPage;
+    var baseLayers = {
+      harita: useEsriStreet ? esriStreetLayer : osmLayer,
+      uydu: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 18,
+        attribution: 'Görüntü © Esri, Maxar, Earthstar Geographics'
+      })
+    };
+    var activeBase = 'harita';
+    baseLayers.harita.addTo(map);
+
+    var basemapNote = document.getElementById('basemap-note');
+    function showBasemapNote(text) {
+      if (!basemapNote) return;
+      basemapNote.textContent = text;
+      basemapNote.hidden = false;
+    }
+    if (useEsriStreet) {
+      showBasemapNote('Bilgisayardan açıldığı için Esri sokak haritası kullanılıyor; site bir web sunucusunda yayınlandığında OpenStreetMap haritası görünür.');
+    } else {
+      // Sunucuda da OSM karoları yüklenemezse (ör. engelleme) Esri sokak haritasına geç.
+      var osmErrors = 0, OSM_ERROR_LIMIT = 5;
+      var onOsmError = function () {
+        osmErrors++;
+        if (osmErrors < OSM_ERROR_LIMIT || baseLayers.harita !== osmLayer) return;
+        osmLayer.off('tileerror', onOsmError);
+        baseLayers.harita = esriStreetLayer;
+        if (activeBase === 'harita') {
+          map.removeLayer(osmLayer);
+          esriStreetLayer.addTo(map);
+        }
+        showBasemapNote('OpenStreetMap karoları yüklenemedi; Esri sokak haritasına geçildi.');
+      };
+      osmLayer.on('tileerror', onOsmError);
+    }
+
+    /* --- İl sınırı + maske --- */
+    var boundaryLayer = null, bounds = null;
+    if (hasFeatures(landGJ)) {
+      boundaryLayer = L.geoJSON(landGJ, {
+        pane: 'boundaryPane',
+        interactive: false,
+        style: function () {
+          return { color: '#D0473A', weight: 2.5, opacity: 1, dashArray: '6 5', fill: false, interactive: false };
+        }
+      }).addTo(map);
+      var bb = boundaryLayer.getBounds();
+      if (bb.isValid()) bounds = bb;
+    }
+    if (hasFeatures(boundaryGJ)) {
+      var holes = [];
+      boundaryGJ.features.forEach(function (f) {
+        polygonsOf(f && f.geometry).forEach(function (poly) {
+          if (poly[0] && poly[0].length > 2) {
+            holes.push(poly[0].map(function (c) { return [c[1], c[0]]; }));
+          }
+        });
+      });
+      if (holes.length) {
+        var world = [[-85, -180], [-85, 180], [85, 180], [85, -180]];
+        L.polygon([world].concat(holes), {
+          pane: 'maskPane',
+          stroke: false,
+          fillColor: '#4F5A53',
+          fillOpacity: 0.25,
+          fillRule: 'evenodd',
+          interactive: false
+        }).addTo(map);
+      }
+    }
+    if (!bounds && sites.length) {
+      bounds = L.latLngBounds(sites.map(function (s) { return [s.lat, s.lon]; }));
+      if (!bounds.isValid()) bounds = null;
+    }
+    if (!bounds) bounds = L.latLngBounds(FALLBACK_BOUNDS);
+
+    /* --- İlçeler --- */
+    var districtStyle = {
+      harita: { color: '#56635B', weight: 1, opacity: 0.55 },
+      uydu:   { color: '#FFFFFF', weight: 1.1, opacity: 0.7 }
+    };
+    var districtLayer = null;
+    var labelLayer = L.layerGroup();
+    var dFeatures = districtsGJ && Array.isArray(districtsGJ.features) ? districtsGJ.features : [];
+    if (dFeatures.length) {
+      districtLayer = L.geoJSON(districtsGJ, {
+        pane: 'districtPane',
+        interactive: false,
+        style: function () {
+          var st = districtStyle[activeBase];
+          return { color: st.color, weight: st.weight, opacity: st.opacity, fill: false, interactive: false };
+        }
+      }).addTo(map);
+
+      dFeatures.forEach(function (f) {
+        var p = f && f.properties || {};
+        var name = p.name || p['name:tr'] || p.NAME || '';
+        if (!name) return;
+        var pt = labelPoint(f.geometry);
+        if (!pt) return;
+        var span = h('span', null, name);
+        L.marker([pt[1], pt[0]], {
+          pane: 'labelPane',
+          interactive: false,
+          keyboard: false,
+          icon: L.divIcon({ className: 'district-label', html: span, iconSize: null })
+        }).addTo(labelLayer);
+      });
+    }
+    function updateLabels() {
+      // OSM altlığı ilçe adlarını zaten yazıyor; özel etiketler yalnızca uyduda.
+      var show = activeBase === 'uydu' && map.getZoom() >= LABEL_MIN_ZOOM;
+      if (show && !map.hasLayer(labelLayer)) labelLayer.addTo(map);
+      if (!show && map.hasLayer(labelLayer)) map.removeLayer(labelLayer);
+    }
+    map.on('zoomend', updateLabels);
+
+    function bindMarkerKeys(el, fn) {
+      if (el._kbBound) return;
+      el._kbBound = true;
+      el.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') {
+          ev.preventDefault();
+          fn();
+        }
+      });
+    }
+
+    /* --- Doğa alanı işaretleri --- */
+    markerLayer = L.layerGroup();
+    var icons = {};
+    CAT_ORDER.forEach(function (c) {
+      icons[c] = L.divIcon({
+        className: 'pin pin--' + c,
+        html: pinSVG(c, 32, 42),
+        iconSize: [32, 42],
+        iconAnchor: [16, 41]
+      });
+    });
+
+    sites.forEach(function (s) {
+      var e = entries[s.id];
+      var m = L.marker([s.lat, s.lon], {
+        icon: icons[s.cat],
+        title: s.name,
+        keyboard: true,
+        riseOnHover: true
+      });
+      m.on('click', function () { openSite(s.id); });
+      m.on('add', function () {
+        var el = m.getElement();
+        if (!el) return;
+        el.setAttribute('aria-label', s.name + ' (' + CATS[s.cat].label + ')');
+        if (state.selected === s.id) el.classList.add('is-selected');
+        if (e.dx) el.style.marginLeft = (e.base + e.dx) + 'px';
+        bindMarkerKeys(el, function () { openSite(s.id); });
+      });
+      e.marker = m;
+      if (isVisible(s)) markerLayer.addLayer(m);
+    });
+
+    /* --- Tür bölgeleri + işaretleri --- */
+    speciesLayer = L.layerGroup();
+    var spIcons = {};
+    function spIcon(sp) {
+      var key = spKind(sp) + '|' + sp.endemism;
+      if (!spIcons[key]) {
+        spIcons[key] = L.divIcon({
+          className: 'sp-pin',
+          html: spSVG(spKind(sp), ENDS[sp.endemism].color, SP_SIZE),
+          iconSize: [SP_SIZE, SP_SIZE],
+          iconAnchor: [SP_SIZE / 2, SP_SIZE / 2]
+        });
+      }
+      return spIcons[key];
+    }
+    function areaStyle(sp, inSpecies, active) {
+      var c = ENDS[sp.endemism].color;
+      return {
+        color: c, fillColor: c,
+        weight: active ? 2.6 : (inSpecies ? 2 : 1.5),
+        opacity: inSpecies ? 0.95 : 0.8,
+        dashArray: '5 4',
+        fillOpacity: active ? 0.3 : (inSpecies ? 0.22 : 0.18)
+      };
+    }
+    hooks.styleArea = function (sp, it, inSpecies, active) {
+      if (it.circle) {
+        it.circle.setStyle(areaStyle(sp, inSpecies, active));
+      }
+      if (it.marker) {
+        var el = it.marker.getElement();
+        if (el) el.classList.toggle('is-selected', !!active);
+        it.marker.setZIndexOffset(active ? 1000 : (inSpecies ? 500 : 0));
+      }
+    };
+
+    species.forEach(function (sp) {
+      var se = spEntries[sp.id];
+      sp.areas.forEach(function (a, idx) {
+        var ll = L.latLng(a.lat, a.lon);
+        var label = spName(sp) + (a.name ? ' — ' + a.name : '');
+        var opts = areaStyle(sp, false, false);
+        opts.radius = a.radius;
+        opts.pane = 'areaPane';
+        opts.interactive = true;
+        opts.bubblingMouseEvents = false;
+        var circle = L.circle(ll, opts);
+        var marker = L.marker(ll, { icon: spIcon(sp), title: label, keyboard: true, riseOnHover: true });
+        var it = { idx: idx, area: a, latlng: ll, circle: circle, marker: marker, popup: null,
+                   dx: 0, base: -SP_SIZE / 2, offY: SP_POPUP_OFFSET_Y };
+        var open = function () { openSpecies(sp.id, idx); };
+        circle.on('click', open);
+        marker.on('click', open);
+        marker.on('add', function () {
+          var el = marker.getElement();
+          if (!el) return;
+          el.setAttribute('aria-label', label + ' (' + ENDS[sp.endemism].label + ')');
+          var sel = state.spSelected;
+          if (sel && sel.id === sp.id && sel.idx === idx) el.classList.add('is-selected');
+          if (it.dx) el.style.marginLeft = (it.base + it.dx) + 'px';
+          bindMarkerKeys(el, open);
+        });
+        se.areas.push(it);
+      });
+    });
+    // Büyük daireler altta, küçükler üstte kalsın (10 km'lik bölgeler küçükleri örtüp tıklanamaz yapmasın).
+    function allAreaItems() {
+      var out = [];
+      species.forEach(function (sp) {
+        spEntries[sp.id].areas.forEach(function (it) { out.push({ sp: sp, it: it }); });
+      });
+      return out.sort(function (a, b) { return b.it.area.radius - a.it.area.radius; });
+    }
+    allAreaItems().forEach(function (x) {
+      if (spVisible(x.sp)) { speciesLayer.addLayer(x.it.circle); speciesLayer.addLayer(x.it.marker); }
+    });
+    hooks.orderAreas = function () {
+      allAreaItems().forEach(function (x) {
+        if (map.hasLayer(x.it.circle)) x.it.circle.bringToFront();
+      });
+    };
+
+    /* --- Çakışan işaretleri ayırma (her iki görünüm) ---
+     * Ekranda < DECLUTTER_PX yakın işaretler mevcut zoom'da yatayda kaydırılır.
+     * Konum değişmez; yalnızca simgenin çapası kaydırılır. Yakınlaşınca ofset sıfırlanır. */
+    function applyMarkerOffset(it) {
+      var el = it.marker && it.marker.getElement();
+      if (el) el.style.marginLeft = (it.base + it.dx) + 'px';
+      if (it.popup) {
+        it.popup.options.offset = L.point(it.dx, it.offY);
+        if (map.hasLayer(it.popup)) it.popup.update();
+      }
+    }
+    function allMarkerItems() {
+      var out = [];
+      sites.forEach(function (s) {
+        out.push({ it: entries[s.id], shown: state.view === 'alanlar' && isVisible(s), ll: [s.lat, s.lon], key: s.id });
+      });
+      species.forEach(function (sp) {
+        var vis = state.view === 'turler' && spVisible(sp);
+        spEntries[sp.id].areas.forEach(function (it) {
+          out.push({ it: it, shown: vis, ll: it.latlng, key: sp.id + '#' + it.idx });
+        });
+      });
+      return out;
+    }
+    hooks.declutter = function () {
+      var all = allMarkerItems();
+      all.forEach(function (v) { v.newDx = 0; });
+      var vis = all.filter(function (v) { return v.shown; });
+      vis.forEach(function (v) { v.p = map.latLngToLayerPoint(v.ll); });
+      var parent = vis.map(function (_, n) { return n; });
+      function find(n) { while (parent[n] !== n) { parent[n] = parent[parent[n]]; n = parent[n]; } return n; }
+      for (var i = 0; i < vis.length; i++) {
+        for (var j = i + 1; j < vis.length; j++) {
+          if (vis[i].p.distanceTo(vis[j].p) < DECLUTTER_PX) parent[find(i)] = find(j);
+        }
+      }
+      var groups = {};
+      vis.forEach(function (v, n) { var r = find(n); (groups[r] = groups[r] || []).push(v); });
+      Object.keys(groups).forEach(function (k) {
+        var g = groups[k];
+        if (g.length < 2) return;
+        g.sort(function (a, b) { return (a.p.x - b.p.x) || (a.key < b.key ? -1 : 1); });
+        g.forEach(function (v, idx) { v.newDx = Math.round((idx - (g.length - 1) / 2) * DECLUTTER_STEP); });
+      });
+      all.forEach(function (v) {
+        if (v.newDx !== v.it.dx) { v.it.dx = v.newDx; applyMarkerOffset(v.it); }
+      });
+    };
+    map.on('zoomend', function () { hooks.declutter(); });
+
+    /* --- Bilgi kartları --- */
+    // Kart fotoğrafı: 16:9 çerçeve (yer önceden ayrılır), altında atıf. Yüklenemezse tamamen gizlenir.
+    // holder.popup: kartın popup'ı (yükleme/hata sonrası yeniden ölçmek için).
+    function relayoutPopup(holder) {
+      var p = holder && holder.popup;
+      if (!p || !map.hasLayer(p)) return;
+      p.update();
+      updateScrollHint(p);
+      scheduleEnsure(p);
+    }
+    function buildPhoto(im, holder) {
+      var fig = h('figure', 'pop-photo');
+      var frame = h('div', 'pop-photo-frame');
+      var img = document.createElement('img');
+      img.width = im.width;
+      img.height = im.height;
+      // Çok geniş (panoramik) görsel 16:9'a kırpılınca konu kesilebilir: tamamı gösterilir.
+      // Dikey görselde kırpma kalır, odak biraz yukarıda.
+      var ratio = im.width / im.height;
+      if (ratio > 2.2) fig.classList.add('is-wide');
+      else if (ratio < 1) fig.classList.add('is-portrait');
+      if (im.focus) img.style.objectPosition = im.focus;   // images.json "focus" (güvenli değer)
+      img.alt = im.alt || im.title || '';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.addEventListener('load', function () { relayoutPopup(holder); });
+      img.addEventListener('error', function () { fig.hidden = true; relayoutPopup(holder); });
+      img.src = im.src;
+      frame.appendChild(img);
+      fig.appendChild(frame);
+      var cap = h('figcaption', 'pop-credit');
+      if (im.match === 'species') cap.appendChild(document.createTextNode('Türün örnek fotoğrafı · '));
+      cap.appendChild(document.createTextNode('Foto: '));
+      cap.appendChild(linkOrText(im.author || 'Wikimedia Commons', im.page));
+      if (im.license) {
+        cap.appendChild(document.createTextNode(' · '));
+        cap.appendChild(linkOrText(im.license, im.licenseUrl));
+      }
+      fig.appendChild(cap);
+      return fig;
+    }
+
+    function buildPopupContent(s, holder) {
+      var c = CATS[s.cat];
+      var root = h('div', 'pop');
+      root.style.setProperty('--c', c.color);
+      var im = imgFor('sites', s.id);
+      if (im) root.appendChild(buildPhoto(im, holder));
+      root.appendChild(h('span', 'pop-cat', c.label));
+      root.appendChild(h('h3', 'pop-title', s.name));
+      if (s.district) root.appendChild(h('p', 'pop-district', s.district));
+      if (s.desc) root.appendChild(h('p', 'pop-desc', s.desc));
+      if (s.facts.length) {
+        root.appendChild(h('h4', 'pop-sub', 'Öne çıkanlar'));
+        var ul = h('ul', 'pop-facts');
+        s.facts.forEach(function (f) { ul.appendChild(h('li', null, f)); });
+        root.appendChild(ul);
+      }
+      if (!s.verified) root.appendChild(h('p', 'pop-note', 'Konum yaklaşık'));
+      return root;
+    }
+
+    function areaLabel(a) {
+      return [a.name, a.district].filter(Boolean).join(' · ') || 'Adı belirtilmemiş yöre';
+    }
+
+    function buildSpeciesContent(sp, idx, holder) {
+      var end = ENDS[sp.endemism];
+      var root = h('div', 'pop pop-species');
+      root.style.setProperty('--c', end.color);
+      var im = imgFor('species', sp.id);
+      if (im) root.appendChild(buildPhoto(im, holder));
+      root.appendChild(h('span', 'pop-cat', end.label));
+      var title = h('h3', 'pop-title');
+      if (sp.trName || !sp.sci) title.textContent = spName(sp);
+      else title.appendChild(sciNode(sp.sci, ''));
+      title.tabIndex = -1;
+      root.appendChild(title);
+
+      // Bilimsel ad (italik, rütbe kısaltmaları düz) + yazar (küçük, gri) + takson
+      var sci = h('p', 'pop-sci');
+      if (sp.trName && sp.sci) {
+        sci.appendChild(sciNode(sp.sci, sp.author));
+      } else if (sp.author) {
+        sci.appendChild(h('span', 'sci-author', sp.author));   // ad zaten başlıkta
+      }
+      if (sp.taxon) sci.appendChild(document.createTextNode((sci.firstChild ? ' · ' : '') + sp.taxon));
+      if (sci.firstChild) root.appendChild(sci);
+
+      if (sp.iucn) {
+        var row = h('div', 'pop-iucn-row');
+        var badge = h('span', 'pop-iucn', sp.iucn + ' · ' + IUCN[sp.iucn].label);
+        badge.style.background = IUCN[sp.iucn].bg;
+        badge.style.color = IUCN[sp.iucn].fg;
+        badge.title = 'IUCN Kırmızı Liste kategorisi';
+        row.appendChild(badge);
+        if (sp.iucnSource) row.appendChild(h('span', 'pop-src', 'Kaynak: ' + sp.iucnSource));
+        root.appendChild(row);
+      }
+      if (sp.endText) root.appendChild(h('p', 'pop-endemism', sp.endText));
+      if (sp.desc) root.appendChild(h('p', 'pop-desc', sp.desc));
+
+      // Nerede?
+      root.appendChild(h('h4', 'pop-sub', 'Nerede?'));
+      var ul = h('ul', 'pop-facts pop-areas');
+      sp.areas.forEach(function (a, j) {
+        var li = h('li');
+        if (j === idx) {
+          li.className = 'is-current';
+          li.setAttribute('aria-current', 'location');
+          li.appendChild(document.createTextNode(areaLabel(a)));
+        } else {
+          var b = h('button', 'pop-area-btn', areaLabel(a));
+          b.type = 'button';
+          b.addEventListener('click', function () { openSpecies(sp.id, j, { focusPopup: true }); });
+          li.appendChild(b);
+        }
+        if (!a.verified) li.appendChild(h('span', 'pop-approx', ' (yaklaşık)'));
+        ul.appendChild(li);
+      });
+      root.appendChild(ul);
+      if (sp.areas[idx] && !sp.areas[idx].verified) root.appendChild(h('p', 'pop-note', 'Konum yaklaşık'));
+
+      [['Ne zaman?', sp.season], ['Yaşam alanı', sp.habitat], ['Tehditler', sp.threats]].forEach(function (d) {
+        if (!d[1]) return;
+        root.appendChild(h('h4', 'pop-sub', d[0]));
+        root.appendChild(h('p', 'pop-text', d[1]));
+      });
+
+      if (sp.sources.length) {
+        root.appendChild(h('h4', 'pop-sub', 'Kaynaklar'));
+        var sl = h('ul', 'pop-facts pop-sources');
+        sp.sources.forEach(function (src) {
+          var li = h('li');
+          var a = h('a', null, src.title);
+          a.href = src.url;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          li.appendChild(a);
+          sl.appendChild(li);
+        });
+        root.appendChild(sl);
+      }
+      return root;
+    }
+
+    function makePopup(it, extraClass) {
+      return L.popup({
+        className: 'site-popup' + (extraClass ? ' ' + extraClass : ''),
+        offset: [it.dx || 0, it.offY],
+        autoPan: false,          // kaydırmayı flyTo + ensurePopupVisible yönetir
+        closeButton: true,
+        closeOnEscapeKey: true
+      });
+    }
+
+    function popupFor(e) {
+      legendForPopup();
+      if (!e.popup) {
+        e.popup = makePopup(e).setLatLng([e.site.lat, e.site.lon]).setContent(buildPopupContent(e.site, e));
+      }
+      sizePopup(e.popup);
+      return e.popup;
+    }
+
+    function areaPopupFor(se, it) {
+      legendForPopup();
+      if (!it.popup) {
+        it.popup = makePopup(it, 'sp-popup').setLatLng(it.latlng).setContent(buildSpeciesContent(se.sp, it.idx, it));
+      }
+      sizePopup(it.popup);
+      return it.popup;
+    }
+
+    /* --- Kontrol kutularına göre serbest alan ---
+     * Köşe kontrolleri (zoom + Tüm Kocaeli, Harita/Uydu, lejant, atıf) yalnızca
+     * yatayda çakıştıkları sütunu daraltır. Değerler ekran (client) koordinatıdır. */
+    var corners = {
+      tl: mapEl.querySelector('.leaflet-top.leaflet-left'),
+      tr: mapEl.querySelector('.leaflet-top.leaflet-right'),
+      bl: mapEl.querySelector('.leaflet-bottom.leaflet-left'),
+      br: mapEl.querySelector('.leaflet-bottom.leaflet-right')
+    };
+    var CTL_GAP = 10, EDGE_PAD = 12;
+    var POPUP_CHROME_Y = 29 + 4;        // kart dikey padding'i + pay (ok, .leaflet-popup margin-bottom'unda)
+    var POPUP_TIP_Y = 20;               // leaflet.css .leaflet-popup margin-bottom
+    function cornerRect(el) {
+      if (!el || !el.firstChild) return null;
+      var r = el.getBoundingClientRect();
+      return (r.width > 0 && r.height > 0) ? r : null;
+    }
+    function overlapsX(a, b) { return a.left < b.right + CTL_GAP && a.right > b.left - CTL_GAP; }
+    // col = {left, right}; col yoksa tüm genişlik (her köşe sayılır).
+    function limitsFor(col) {
+      var m = mapEl.getBoundingClientRect();
+      var top = m.top + EDGE_PAD, bottom = m.bottom - EDGE_PAD;
+      ['tl', 'tr'].forEach(function (k) {
+        var cr = cornerRect(corners[k]);
+        if (cr && (!col || overlapsX(col, cr))) top = Math.max(top, cr.bottom + CTL_GAP);
+      });
+      ['bl', 'br'].forEach(function (k) {
+        var cr = cornerRect(corners[k]);
+        if (cr && (!col || overlapsX(col, cr))) bottom = Math.min(bottom, cr.top - CTL_GAP);
+      });
+      return { top: top, bottom: bottom, m: m };
+    }
+    // Haritanın ortasına hizalanmış, verilen genişlikteki sütun.
+    function centerColumn(width) {
+      var m = mapEl.getBoundingClientRect();
+      var cx = m.left + m.width / 2;
+      return { left: cx - width / 2, right: cx + width / 2 };
+    }
+
+    function sizePopup(p) {
+      var sz = map.getSize();
+      // İçerik genişliği; kartın toplamı = w + 32px yatay padding (~300px).
+      var w = Math.max(180, Math.min(268, sz.x - 76));
+      p.options.maxWidth = w;
+      p.options.minWidth = Math.min(236, w);
+      // Kart, kontroller arasındaki gerçek boşluğa sığar ve altında işarete yer kalır;
+      // içerik kaydırma yalnızca bu boşluk da yetmezse devreye girer.
+      var lim = limitsFor(centerColumn(w + 32));
+      var markerRoom = POPUP_TIP_Y + Math.abs(p.options.offset ? L.point(p.options.offset).y : 0) + 6;
+      p.options.maxHeight = Math.max(120, Math.round(lim.bottom - lim.top - POPUP_CHROME_Y - markerRoom));
+    }
+
+    // Kartın ekran kutusu: DOM rect yerine bağlı olduğu latLng + offset + kartın kendi boyutu
+    // (uçuş/zoom animasyonu sırasında eski ya da ölçekli rect ölçmemek için).
+    function popupBox(p) {
+      var el = p && p.getElement();
+      if (!el || !p.getLatLng()) return null;
+      var w = el.offsetWidth, ht = el.offsetHeight;
+      if (!w || !ht) return null;
+      var m = mapEl.getBoundingClientRect();
+      var cp = map.latLngToContainerPoint(p.getLatLng());
+      var off = L.point(p.options.offset || [0, 0]);
+      // leaflet.css: .leaflet-popup { margin-bottom: 20px } — kart, konumunun 20px üstünde durur
+      // (ok bu boşlukta asılıdır). Bu pay hesaba katılmazsa kart 20px yukarıda sanılır.
+      var mb = parseFloat(window.getComputedStyle(el).marginBottom) || 0;
+      var markerY = m.top + cp.y;
+      var bottom = markerY + off.y - mb;
+      var left = m.left + cp.x + off.x - Math.round(w / 2);
+      return { left: left, right: left + w, top: bottom - ht, bottom: bottom, width: w, height: ht,
+               markerY: markerY, m: m };
+    }
+
+    // Kart (offsetHeight) verilen yüksekliğe sığmıyorsa içerik maxHeight'ını fark kadar küçült.
+    function shrinkPopupTo(p, avail) {
+      var el = p && p.getElement();
+      var c = el && el.querySelector('.leaflet-popup-content');
+      if (!c) return false;
+      var over = el.offsetHeight - Math.floor(avail);
+      if (over <= 0) return false;
+      var nh = Math.max(120, c.offsetHeight - over - 2);
+      if (nh >= c.offsetHeight) return false;
+      p.options.maxHeight = nh;
+      p.update();
+      updateScrollHint(p);
+      return true;
+    }
+
+    // Açık bilgi kutusu harita kenarından taşıyor ya da köşe kontrollerinin altında kalıyorsa haritayı kaydır.
+    var currentPopup = null;
+    var autoPanning = false, autoPanTimer = null, userDragging = false, ensureTimer = null, flying = false;
+    var ensureRetries = 0, MIN_TOP_GAP = 8;
+    function ensurePopupVisible(target) {
+      if (autoPanning || flying) return;
+      var p = currentPopup;
+      // Yalnızca planlandığı kart hâlâ açıksa çalış.
+      if (!p || (target && p !== target) || !map.hasLayer(p)) return;
+      var r = popupBox(p);
+      if (!r) return;
+      var m = r.m, sz = map.getSize();
+      var dx = 0, dy = 0;
+      if (r.left < m.left + EDGE_PAD) dx = r.left - (m.left + EDGE_PAD);
+      else if (r.right > m.right - EDGE_PAD) dx = r.right - (m.right - EDGE_PAD);
+      // Yatay düzeltme sonrası kartın konumu
+      var lim = limitsFor({ left: r.left - dx, right: r.right - dx });
+      lim.top = Math.max(lim.top, m.top + MIN_TOP_GAP);   // kartın üstü her zaman haritanın içinde
+      // Kart kontroller arasındaki boşluğa sığmıyorsa önce kartı küçült (kaydırma yerine).
+      if (shrinkPopupTo(p, lim.bottom - lim.top)) {
+        r = popupBox(p);
+        if (!r) return;
+      }
+      if (r.top < lim.top) dy = r.top - lim.top;
+      else if (r.bottom > lim.bottom) dy = Math.min(r.bottom - lim.bottom, r.top - lim.top); // üst öncelikli
+      // Mantıksız büyük düzeltme = yanlış ölçüm; yok say.
+      if (Math.abs(dx) > sz.x || Math.abs(dy) > sz.y) return;
+
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+        autoPanning = true;
+        window.clearTimeout(autoPanTimer);
+        var release = function () {
+          autoPanning = false;
+          window.clearTimeout(autoPanTimer);
+          // Kaydırma sonrası bir kez daha doğrula (en fazla 2 tur; döngü yok).
+          if (ensureRetries < 2) { ensureRetries++; scheduleEnsure(p); }
+        };
+        map.once('moveend', release);
+        autoPanTimer = window.setTimeout(release, 1500);   // güvenlik
+        map.panBy([Math.round(dx), Math.round(dy)], { animate: !reduceMotion, duration: 0.3 });
+      } else {
+        // Son doğrulama gerçek DOM ile: üst kenar hâlâ sınırın üstündeyse kartı fark kadar kısalt.
+        var el = p.getElement(), dr = el && el.getBoundingClientRect();
+        if (dr && dr.height && dr.top < lim.top - 1) {
+          shrinkPopupTo(p, el.offsetHeight - Math.ceil(lim.top - dr.top));
+        }
+      }
+    }
+    // Ardışık olayları (zoomend + moveend) tek kontrole indir; hedef kart sabitlenir.
+    function scheduleEnsure(target) {
+      window.clearTimeout(ensureTimer);
+      target = target || currentPopup;
+      if (!target) return;
+      ensureTimer = window.setTimeout(function () { ensurePopupVisible(target); }, 60);
+    }
+    function cancelEnsure() { window.clearTimeout(ensureTimer); }
+    map.on('dragstart', function () {
+      userDragging = true;
+      // Kullanıcı devraldı: bekleyen uçuş sonu kontrolünü geçersiz kıl.
+      flyToken++;
+      flying = false;
+      cancelEnsure();
+    });
+    map.on('zoomend', function () { if (!autoPanning && !flying) scheduleEnsure(); });
+    map.on('moveend', function () {
+      // Kullanıcı haritayı elle sürüklediyse kartı geri itme; kendi kaydırmamızda döngüye girme.
+      if (userDragging) { userDragging = false; return; }
+      if (!autoPanning && !flying) scheduleEnsure();
+    });
+
+    /* --- Harita içi ipucu --- */
+    var hintEl = null, hintTimer = null;
+    function showHint(text) {
+      if (!hintEl) {
+        hintEl = h('div', 'map-hint');
+        hintEl.setAttribute('role', 'status');
+        mapCard.appendChild(hintEl);
+      }
+      hintEl.textContent = text;
+      hintEl.hidden = false;
+      // Üst kontrollerle çakışmayacak yüksekliğe yerleştir.
+      var hr = hintEl.getBoundingClientRect();
+      var lim = limitsFor(centerColumn(hr.width));
+      hintEl.style.top = Math.round(lim.top - mapCard.getBoundingClientRect().top) + 'px';
+      window.clearTimeout(hintTimer);
+      hintTimer = window.setTimeout(hideHint, 7000);
+    }
+    function hideHint() {
+      window.clearTimeout(hintTimer);
+      if (hintEl) hintEl.hidden = true;
+    }
+
+    var flyToken = 0;
+    // Programatik uçuş: önceki bekleyen kontrolü iptal et, uçuş bitene kadar kontrol yapma,
+    // bitince yalnızca hedef kart için bir kez kontrol et.
+    function startFlight(target, run, animated) {
+      cancelEnsure();
+      var token = ++flyToken;
+      flying = true;
+      ensureRetries = 0;
+      // Uçuş tek karede bitip zoom değişmezse Leaflet yalnızca 'move' fırlatır; katmanlar
+      // (işaret, kart, daire, döşeme) eski konumda kalır. Bunu yakalamak için 'zoom' izlenir.
+      var sawZoom = false;
+      var onZoom = function () { sawZoom = true; };
+      map.on('zoom', onZoom);
+      var done = function () {
+        map.off('zoom', onZoom);
+        if (token !== flyToken) return;
+        if (animated && !sawZoom) {
+          // flying hâlâ true: genel moveend/zoomend dinleyicileri bu sıfırlamayı yok sayar (döngü yok).
+          map.setView(map.getCenter(), map.getZoom(), { animate: false, reset: true });
+          if (target && map.hasLayer(target)) target.update();
+        }
+        flying = false;
+        if (target) scheduleEnsure(target);
+      };
+      map.once('moveend', done);
+      window.setTimeout(function () { if (token === flyToken) flying = false; }, 2500);   // güvenlik
+      run();
+    }
+
+    // İşarete uç: kart (açıksa) üst kontrollerin altında, işaret kartın hemen altında kalsın.
+    function goTo(latlng, popup) {
+      var z = Math.max(map.getZoom(), SITE_MIN_ZOOM);
+      var sz = map.getSize();
+      var off = Math.round(Math.min(150, sz.y * 0.28));      // işaret, merkezin bu kadar altında
+      var box = popup && map.hasLayer(popup) ? popupBox(popup) : null;
+      if (box) {
+        var lim = limitsFor(centerColumn(box.width));
+        lim.top = Math.max(lim.top, lim.m.top + MIN_TOP_GAP);
+        if (shrinkPopupTo(popup, lim.bottom - lim.top)) box = popupBox(popup) || box;
+        var needBelowTop = box.markerY - box.top;                         // kartın üstünden işaret noktasına
+        var desired = (lim.top - lim.m.top) + needBelowTop;               // işaretin harita içi y'si
+        // Kartın üstü = lim.top olacak kadar aşağı; kart asla üstten taşmaz (işaret gerekirse kartın altında kalır).
+        off = Math.max(off, Math.round(desired - sz.y / 2));
+      }
+      var target = map.project(latlng, z).subtract([0, off]);
+      var center = map.unproject(target, z);
+      var cur = map.project(map.getCenter(), z);
+      if (cur.distanceTo(target) < 2 && Math.abs(map.getZoom() - z) < 0.01) {
+        cancelEnsure();
+        if (popup) scheduleEnsure(popup);
+        return;
+      }
+      startFlight(popup || null, function () {
+        if (reduceMotion) map.setView(center, z, { animate: false });
+        else map.flyTo(center, z, { duration: 0.9 });
+      }, !reduceMotion);
+    }
+
+    // Türün tüm yörelerini (daire yarıçapları dahil) kapsayan sınırlar.
+    function areasBounds(sp) {
+      var b = L.latLngBounds([]);
+      sp.areas.forEach(function (a) {
+        var dLat = a.radius / 111320;
+        var dLon = a.radius / (111320 * Math.max(0.2, Math.cos(a.lat * Math.PI / 180)));
+        b.extend([a.lat - dLat, a.lon - dLon]);
+        b.extend([a.lat + dLat, a.lon + dLon]);
+      });
+      return b;
+    }
+    // Sınırlara uç; boşluklar gerçek kontrol kutularından (sol/sağ üst, lejant, atıf) hesaplanır.
+    // markerTop: işaretin noktadan yukarı taştığı yükseklik (tür işareti yarı boy, iğne tam boy).
+    function goToBounds(b, o2) {
+      o2 = o2 || {};
+      var lim = limitsFor(null);
+      var markerTop = o2.markerTop != null ? o2.markerTop : SP_SIZE / 2 + 4;
+      var padTop = Math.round(lim.top - lim.m.top) + markerTop;
+      var padBottom = Math.round(lim.m.bottom - lim.bottom) + (o2.markerBottom != null ? o2.markerBottom : SP_SIZE / 2 + 4);
+      var o = { paddingTopLeft: [24, padTop], paddingBottomRight: [24, padBottom], maxZoom: o2.maxZoom || 13 };
+      var animate = o2.animate !== false && !reduceMotion;
+      startFlight(null, function () {
+        if (!animate) { o.animate = false; map.fitBounds(b, o); }
+        else { o.duration = 0.9; map.flyToBounds(b, o); }
+      }, animate);
+    }
+    // Görünümün tüm içeriğine sığdır (sekme değişimi / hash ile açılış).
+    // İlk açılıştaki fitAll mantığı: Kocaeli sınırı (+ türler görünümünde taşan daireler),
+    // aynı dolgu. Köşe kutuları tüm genişlikte sayılmaz; içerik zaten il sınırı içinde.
+    function fitView(v, animate) {
+      var b = L.latLngBounds(bounds.getSouthWest(), bounds.getNorthEast());
+      if (v === 'turler') {
+        species.forEach(function (sp) { if (spVisible(sp) && sp.areas.length) b.extend(areasBounds(sp)); });
+      }
+      var anim = !!animate && !reduceMotion;
+      startFlight(null, function () {
+        map.fitBounds(b, { paddingTopLeft: [20, 64], paddingBottomRight: [20, 20], animate: anim });
+      }, anim);
+    }
+
+    hooks.openSite = function (id) {
+      var e = entries[id];
+      if (!e) return;
+      if (state.view !== 'alanlar') setView('alanlar');
+      if (!isVisible(e.site)) setFilter('all');
+      hideHint();
+      var p = popupFor(e);
+      setSelected(id);
+      if (!map.hasLayer(p)) map.openPopup(p);
+      goTo(L.latLng(e.site.lat, e.site.lon), p);
+    };
+
+    hooks.openSpecies = function (id, idx, opts) {
+      opts = opts || {};
+      var se = spEntries[id];
+      if (!se) return;
+      if (state.view !== 'turler') setView('turler');
+      if (!spVisible(se.sp)) setSpFilter('all', null);
+      if (!se.areas.length) { map.closePopup(); setSpSelected(id, null); return; }
+      // Listeden çok yöreli tür: kart açmadan tüm bölgeleri göster, seçimi kullanıcıya bırak.
+      if (opts.fit && se.areas.length > 1) {
+        map.closePopup();
+        setSpSelected(id, null);
+        goToBounds(areasBounds(se.sp));
+        showHint(spName(se.sp) + ': ' + se.areas.length + ' bölge. Bir bölgeye dokunarak bilgi kartını açın.');
+        return;
+      }
+      hideHint();
+      idx = Math.max(0, Math.min(se.areas.length - 1, idx || 0));
+      var it = se.areas[idx];
+      var p = areaPopupFor(se, it);
+      setSpSelected(id, idx);
+      if (!map.hasLayer(p)) map.openPopup(p);
+      goTo(it.latlng, p);
+      if (opts.focusPopup) {
+        var t = p.getElement() && p.getElement().querySelector('.pop-title');
+        if (t) { try { t.focus({ preventScroll: true }); } catch (_) { t.focus(); } }
+      }
+    };
+
+    hooks.applyView = function (v, fit) {
+      cancelEnsure();
+      map.closePopup();
+      hideHint();
+      var showSites = v === 'alanlar';
+      if (showSites) {
+        if (map.hasLayer(speciesLayer)) map.removeLayer(speciesLayer);
+        if (!map.hasLayer(markerLayer)) markerLayer.addTo(map);
+      } else {
+        if (map.hasLayer(markerLayer)) map.removeLayer(markerLayer);
+        if (!map.hasLayer(speciesLayer)) speciesLayer.addTo(map);
+      }
+      mapEl.setAttribute('aria-label', VIEWS[v].mapLabel);
+      renderLegend(v);
+      if (!showSites) hooks.orderAreas();
+      hooks.declutter();
+      if (fit) fitView(v, true);
+    };
+
+    // Kart içeriği kayıyorsa alt kenarda gölge çizgisi; sona gelince kaybolur.
+    function updateScrollHint(p) {
+      var el = p && p.getElement();
+      if (!el) return;
+      var c = el.querySelector('.leaflet-popup-content');
+      var wrap = el.querySelector('.leaflet-popup-content-wrapper');
+      if (!c || !wrap) return;
+      if (!c._scrollHintBound) {
+        c._scrollHintBound = true;
+        c.addEventListener('scroll', function () { updateScrollHint(p); }, { passive: true });
+      }
+      var more = c.scrollHeight - c.scrollTop - c.clientHeight > 2;
+      wrap.classList.toggle('has-more', more);
+    }
+
+    map.on('popupopen', function (ev) {
+      currentPopup = ev.popup;
+      ensureRetries = 0;
+      updateScrollHint(ev.popup);
+      legendForPopup();
+      var el = ev.popup.getElement();
+      var btn = el && el.querySelector('.leaflet-popup-close-button');
+      if (btn) { btn.setAttribute('aria-label', 'Kapat'); btn.setAttribute('title', 'Kapat'); }
+    });
+    map.on('popupclose', function (ev) {
+      if (ev.popup === currentPopup) {
+        currentPopup = null;
+        // Yeni bir kart hemen açılmıyorsa lejantı eski haline getir.
+        window.setTimeout(function () { if (!currentPopup) legendRestore(); }, 0);
+      }
+      var e = state.selected && entries[state.selected];
+      if (e && e.popup === ev.popup) setSelected(null);
+      var sel = state.spSelected, se = sel && spEntries[sel.id];
+      if (se && sel.idx != null && se.areas[sel.idx] && se.areas[sel.idx].popup === ev.popup) setSpSelected(null);
+    });
+    map.on('resize', function () {
+      updateLegendMode();
+      if (currentPopup && map.hasLayer(currentPopup)) { sizePopup(currentPopup); currentPopup.update(); updateScrollHint(currentPopup); scheduleEnsure(); }
+    });
+
+    /* --- Kontroller --- */
+    L.control.zoom({ position: 'topleft', zoomInTitle: 'Yakınlaştır', zoomOutTitle: 'Uzaklaştır' }).addTo(map);
+
+    function fitAll(animate) {
+      // Üstte işaret yüksekliği (~42px) + kontroller için ek boşluk.
+      map.fitBounds(bounds, { paddingTopLeft: [20, 64], paddingBottomRight: [20, 20], animate: animate && !reduceMotion });
+    }
+
+    var HomeControl = L.Control.extend({
+      options: { position: 'topleft' },
+      onAdd: function () {
+        var wrap = L.DomUtil.create('div', 'leaflet-control ctl');
+        var b = L.DomUtil.create('button', 'ctl-btn', wrap);
+        b.type = 'button';
+        b.title = 'Haritayı tüm Kocaeli\'yi gösterecek şekilde ayarla';
+        b.insertAdjacentHTML('afterbegin',
+          '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+        b.appendChild(h('span', null, 'Tüm Kocaeli'));
+        L.DomEvent.disableClickPropagation(wrap);
+        L.DomEvent.disableScrollPropagation(wrap);
+        L.DomEvent.on(b, 'click', function () { map.closePopup(); fitAll(true); });
+        return wrap;
+      }
+    });
+    new HomeControl().addTo(map);
+
+    var switchBtns = [];
+    function setBase(key) {
+      if (key === activeBase || !baseLayers[key]) return;
+      map.removeLayer(baseLayers[activeBase]);
+      baseLayers[key].addTo(map);
+      activeBase = key;
+      updateLabels();
+      if (districtLayer) {
+        var st = districtStyle[key];
+        districtLayer.setStyle({ color: st.color, weight: st.weight, opacity: st.opacity });
+      }
+      Array.prototype.forEach.call(switchBtns, function (b) {
+        b.setAttribute('aria-pressed', b.getAttribute('data-base') === key ? 'true' : 'false');
+      });
+    }
+
+    var SwitchControl = L.Control.extend({
+      options: { position: 'topright' },
+      onAdd: function () {
+        var wrap = L.DomUtil.create('div', 'leaflet-control ctl ctl-switch');
+        wrap.setAttribute('role', 'group');
+        wrap.setAttribute('aria-label', 'Altlık harita');
+        [['harita', 'Harita'], ['uydu', 'Uydu']].forEach(function (d) {
+          var b = L.DomUtil.create('button', 'ctl-btn', wrap);
+          b.type = 'button';
+          b.textContent = d[1];
+          b.setAttribute('data-base', d[0]);
+          b.setAttribute('aria-pressed', d[0] === activeBase ? 'true' : 'false');
+          L.DomEvent.on(b, 'click', function () { setBase(d[0]); });
+          switchBtns.push(b);
+        });
+        L.DomEvent.disableClickPropagation(wrap);
+        L.DomEvent.disableScrollPropagation(wrap);
+        return wrap;
+      }
+    });
+    new SwitchControl().addTo(map);
+
+    /* --- Lejant (görünüme göre) ---
+     * Dar haritada (< 600px) "Lejant" düğmesiyle açılıp kapanır; kart açılınca kendiliğinden kapanır,
+     * kart kapanınca önceki durumuna döner. */
+    var LEGEND_COMPACT_W = 600;
+    var legendWrap = null, legendToggle = null, legendBody = null;
+    var legendOpen = false, legendAutoClosed = false;   // dar haritada kapalı başlar
+    function legendIsCompact() { return map.getSize().x < LEGEND_COMPACT_W; }
+    function syncLegend() {
+      if (!legendWrap) return;
+      var compact = legendIsCompact();
+      legendWrap.classList.toggle('is-compact', compact);
+      var open = !compact || legendOpen;
+      legendWrap.classList.toggle('is-open', open);
+      legendToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      legendBody.hidden = !open;
+    }
+    function updateLegendMode() { syncLegend(); }
+    function legendForPopup() {
+      if (!legendWrap || !legendIsCompact()) return;
+      if (legendOpen) { legendOpen = false; legendAutoClosed = true; syncLegend(); }
+    }
+    function legendRestore() {
+      if (legendAutoClosed) { legendAutoClosed = false; legendOpen = true; syncLegend(); }
+    }
+    function renderLegend(v) {
+      if (!legendWrap) return;
+      while (legendBody.firstChild) legendBody.removeChild(legendBody.firstChild);
+      legendBody.appendChild(h('div', 'legend-title', 'Lejant'));
+      var ul = h('ul');
+      if (v === 'turler') {
+        END_ORDER.forEach(function (e) {
+          var li = h('li');
+          var sw = h('span', 'lg-area');
+          sw.style.setProperty('--c', ENDS[e].color);
+          sw.setAttribute('aria-hidden', 'true');
+          li.appendChild(sw);
+          li.appendChild(h('span', null, ENDS[e].label));
+          ul.appendChild(li);
+        });
+        var pair = h('li', 'lg-pair');
+        var kinds = GROUP_ORDER.map(function (g) { return [g, GROUPS[g].one]; });
+        if (species.some(function (x) { return x.endemism === 'karadeniz'; })) kinds.push(['deniz', 'Deniz']);
+        kinds.forEach(function (k) {
+          var sp = h('span');
+          sp.insertAdjacentHTML('afterbegin', spSVG(k[0], '#4A5A50', 14, 'lg-ico'));
+          sp.appendChild(document.createTextNode(k[1]));
+          pair.appendChild(sp);
+        });
+        ul.appendChild(pair);
+      } else {
+        CAT_ORDER.forEach(function (c) {
+          var li = h('li');
+          li.insertAdjacentHTML('afterbegin', pinSVG(c, 14, 18));
+          li.appendChild(h('span', null, CATS[c].label));
+          ul.appendChild(li);
+        });
+      }
+      var bl = h('li');
+      var line = h('span', 'lg-line');
+      line.setAttribute('aria-hidden', 'true');
+      bl.appendChild(line);
+      bl.appendChild(h('span', null, 'İl sınırı'));
+      ul.appendChild(bl);
+      legendBody.appendChild(ul);
+      if (v === 'turler') {
+        legendBody.appendChild(h('p', 'legend-note', species.length
+          ? 'Daireler türün bulunduğu yaklaşık bölgeyi gösterir.'
+          : 'Tür verisi henüz eklenmedi.'));
+      }
+    }
+    var LegendControl = L.Control.extend({
+      options: { position: 'bottomleft' },
+      onAdd: function () {
+        legendWrap = L.DomUtil.create('div', 'leaflet-control ctl legend');
+        legendWrap.setAttribute('role', 'group');
+        legendWrap.setAttribute('aria-label', 'Lejant');
+        legendToggle = L.DomUtil.create('button', 'legend-toggle', legendWrap);
+        legendToggle.type = 'button';
+        legendToggle.setAttribute('aria-controls', 'legend-body');
+        legendToggle.insertAdjacentHTML('afterbegin',
+          '<svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+        legendToggle.insertBefore(document.createTextNode('Lejant '), legendToggle.firstChild);
+        legendBody = L.DomUtil.create('div', 'legend-body', legendWrap);
+        legendBody.id = 'legend-body';
+        L.DomEvent.on(legendToggle, 'click', function () {
+          legendOpen = !legendOpen;
+          legendAutoClosed = false;
+          syncLegend();
+          if (currentPopup) { sizePopup(currentPopup); currentPopup.update(); updateScrollHint(currentPopup); scheduleEnsure(); }
+        });
+        L.DomEvent.disableClickPropagation(legendWrap);
+        L.DomEvent.disableScrollPropagation(legendWrap);
+        return legendWrap;
+      }
+    });
+    new LegendControl().addTo(map);
+    syncLegend();
+
+    /* --- Başlangıç görünümü --- */
+    fitAll(false);
+    updateLabels();
+    hooks.applyView(state.view);
+    if (state.view !== 'alanlar') fitView(state.view, false);   // hash ile türler görünümünde açılış
+  }
+
+  /* ------------------------------------------------------------------
+   * Ortak giriş noktaları (liste + işaretler)
+   * ------------------------------------------------------------------ */
+  function openSite(id) {
+    if (hooks.openSite) { hooks.openSite(id); return; }
+    // Harita yoksa yalnızca listede seç.
+    if (entries[id]) setSelected(id);
+  }
+  function openSpecies(id, idx, opts) {
+    if (hooks.openSpecies) { hooks.openSpecies(id, idx, opts); return; }
+    if (spEntries[id]) setSpSelected(id, null);
+  }
+})();
+</script>
+</body>
+</html>
